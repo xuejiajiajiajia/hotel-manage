@@ -495,7 +495,12 @@ def main() -> int:
     # ---- 只看状态 ----
     if args.status:
         print(f"\n库 {target_db} 的当前状态：")
-        return 0 if show_status(mysql, conn, target_db, expected) else 2
+        ok = show_status(mysql, conn, target_db, expected)
+        sandbox_db = target_db + "_sim"
+        if db_exists(mysql, conn, sandbox_db):
+            print(f"\n推演库 {sandbox_db} 存在：有一场推演正在进行。")
+            print("    查看用 python tools/sandbox.py status，丢弃用 python tools/sandbox.py end")
+        return 0 if ok else 2
 
     # ---- 决定执行哪些脚本 ----
     files = [name for name, _, required in PLAN if required]

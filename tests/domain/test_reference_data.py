@@ -117,5 +117,7 @@ def test_user_update_profile_and_password():
 
 def test_password_strength():
     check_password_strength("123456")
-    with pytest.raises(ValidationError):
-        check_password_strength("12345")
+    check_password_strength("x" * 128)
+    for bad in ("12345", "", None, "x" * 129):
+        with pytest.raises(ValidationError):
+            check_password_strength(bad)

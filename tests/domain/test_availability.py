@@ -150,6 +150,12 @@ def test_remaining_by_type_lists_every_room_type():
     assert a.remaining_by_type(period(21, 22), TODAY) == {STANDARD: 1, KING: 1}
 
 
+def test_remaining_by_type_can_exclude_a_reservation():
+    a = availability(reservations=[reservation(1, 20, 22, room_count=3)])
+    assert a.remaining_by_type(period(20, 22), TODAY) == {STANDARD: 0, KING: 1}
+    assert a.remaining_by_type(period(20, 22), TODAY, exclude_res_id=1) == {STANDARD: 3, KING: 1}
+
+
 def test_remaining_by_type_includes_types_without_rooms():
     a = availability(rooms=[Room("301", 3, STANDARD)])
     assert a.remaining_by_type(period(20, 22), TODAY) == {STANDARD: 1, KING: 0}

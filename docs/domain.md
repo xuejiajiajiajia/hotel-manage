@@ -203,7 +203,7 @@ stateDiagram-v2
 
 - 账号由字母、数字、下划线组成，长度 3 到 20，创建后不能修改。
 - 角色为管理员或前台。`require_admin()` 在不是管理员时抛 `PermissionDenied`。
-- 只保存密码的哈希值。明文密码至少 6 位（`check_password_strength`）。哈希怎么算由基础设施层通过 `PasswordHasher` 接口提供。
+- 只保存密码的哈希值。明文密码 6 到 128 位（`check_password_strength`），上限是为了不让极长的输入耗尽算哈希的时间。哈希怎么算由基础设施层通过 `PasswordHasher` 接口提供，实现在 `app/infrastructure/security.py`。
 
 三者的 `update(...)` 方法都是整体修改：校验不通过时保持原值不变。
 
@@ -309,6 +309,8 @@ stateDiagram-v2
 - `save` 保存对已有对象的修改。`StayRepository.save` 同时让库里的消费明细与 `stay.charges` 一致。
 - 唯一性冲突抛 `AlreadyExists`，被引用而删不掉抛 `InUse`。
 
+这些接口的实现在 `app/infrastructure/mysql/`，每个接口一个类。`save`、`remove` 在对象不存在时抛 `NotFound`。
+
 这些仓储只服务于写操作。列表、报表等只读查询不经过它们，见 [architecture.md](architecture.md#只读查询走捷径)。
 
 ## 业务异常
@@ -332,7 +334,7 @@ stateDiagram-v2
 uv run pytest
 ```
 
-测试在 `tests/domain/`，共 140 个，不需要数据库。涉及仓储的测试用 `fakes.py` 里的内存假仓储代替 MySQL。
+测试在 `tests/domain/`，共 141 个，不需要数据库。涉及仓储的测试用 `fakes.py` 里的内存假仓储代替 MySQL。
 
 | 文件 | 覆盖 |
 |---|---|

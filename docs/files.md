@@ -2,7 +2,7 @@
 
 一句话概括：**`sql/` 是数据库的定义，`tools/` 是把它跑起来的工具，`app/` 是后端应用。**
 
-后端怎么分层见 [architecture.md](architecture.md)，领域层里的业务对象和规则见 [domain.md](domain.md)。
+后端怎么分层见 [architecture.md](architecture.md)，领域层里的业务对象和规则见 [domain.md](domain.md)，数据库的表结构见 [database.md](database.md)。
 
 ## 文件清单
 
@@ -14,14 +14,26 @@
 | `docs/files.md` | 本文件 | 人 | ✅ |
 | `.env` | 本机真实的连接串，含密码 | `app/config.py` | ❌ |
 | `app/config.py` | 读 `.env` 或默认值，解析出 pymysql 参数 | 初始化工具、应用 | ✅ |
-| `app/domain/` | 领域层：业务对象、业务规则、仓储接口，只用标准库 | 应用层、基础设施层（待写） | ✅ |
+| `app/domain/` | 领域层：业务对象、业务规则、仓储接口，只用标准库 | 应用层、基础设施层 | ✅ |
 | `tests/domain/` | 领域层单元测试，`uv run pytest` 运行 | 人 | ✅ |
 | `docs/architecture.md` | 系统架构说明 | 人 | ✅ |
 | `docs/domain.md` | 领域模型说明 | 人 | ✅ |
+| `docs/database.md` | 数据库结构说明（数据字典） | 人 | ✅ |
 | `sql/initial.sql` | 建库 + 7 表 + 3 视图 + 存储过程 + 触发器 | 初始化工具、DBeaver | ✅ |
 | `sql/default_data.sql` | 默认数据：房型、客房、操作员 | 初始化工具、DBeaver | ✅ |
 | `sql/demo_data.sql` | 演练数据：客人、预订、入住单、消费 | 初始化工具、DBeaver | ✅ |
 | `tools/init_db.py` | 登录 MySQL，按顺序执行上面的 SQL，最后自检 | 人 | ✅ |
+| `tools/sandbox.py` | 推演库的命令行工具：创建、拨时间、查看、丢弃 | 人 | ✅ |
+| `app/application/` | 应用层：用例（登录、操作员、房型与客房、客人、可用性、预订、入住单、报表），以及时钟、查询、推演管理的接口 | API 层 | ✅ |
+| `app/container.py` | 把基础设施层的实现交给用例，并为每次请求统一发放一个数据库连接 | API 层、测试 | ✅ |
+| `app/app.py` | 入口：创建 Flask 应用并注册 API；`python app/app.py` 在 5000 端口启动 | 人 | ✅ |
+| `app/api/` | API 层：每个模块一个蓝图，外加请求的公共部分 `context.py`、解析 `parsing.py`、序列化 `serializers.py`、统一错误处理 `errors.py` | `app/app.py`、前端 | ✅ |
+| `tests/api/` | 接口测试，用 Flask 的测试客户端；会改数据的都在推演库里做 | 人 | ✅ |
+| `docs/api.md` | 接口协议：前后端之间唯一的依据 | 人、前端 | ✅ |
+| `tests/application/` | 用例的集成测试，经由 `container.py` 使用真实的仓储 | 人 | ✅ |
+| `tests/conftest.py` | 需要数据库的测试共用的夹具：独立的测试库、自动回滚的事务、推演库 | 测试 | ✅ |
+| `app/infrastructure/` | 基础设施层：连接与事务 `db.py`、报错翻译 `errors.py`、六个仓储和只读查询 `mysql/`、时钟实现 `clock.py`、推演管理 `sandbox.py`、密码哈希 `security.py` | 工具、`app/container.py` | ✅ |
+| `tests/infrastructure/` | 基础设施层集成测试，对着 MySQL 里一个独立的测试库跑，连不上时自动跳过 | 人 | ✅ |
 | `pyproject.toml` | 项目元数据与依赖：Flask、PyMySQL、cryptography | uv / pip / IDE | ✅ |
 | `uv.lock` | 依赖的精确版本，`uv sync` 按它安装 | uv | ✅ |
 | `.vscode/` | VSCode 工作区设置、推荐扩展、运行配置 | VSCode | ✅ |
@@ -51,7 +63,7 @@ DEFAULT_DATABASE_URL = "mysql+pymysql://root:383838@127.0.0.1:3306/hotel_manage?
 - `DROP DATABASE IF EXISTS hotel_manage` + `CREATE DATABASE`
 - 7 张表：room_type、room、guest、sys_user、reservation、check_in、charge
 - 3 个视图：v_room_status、v_occupancy、v_revenue
-- 1 个存储过程：sp_checkout（退房结算，事务 + 回滚）
+- 1 个存储过程：sp_checkout（退房结算，事务 + 回滚，退房时刻由调用者传入，各项金额用 OUT 参数分别返回）
 - 1 个触发器：trg_checkin_no_double（同一房间不能重复开房）
 
 > 注意：开头会删库，跑之前确认里面没有要保留的数据。
@@ -94,14 +106,14 @@ docs/.env.example ──复制并改名──> .env ─┐
                                         ├──> app/config.py
 app/config.py 里的默认值 ───────────────┘         │
                                                   ├──> tools/init_db.py ──> sql/*.sql
-                                                  └──> app/app.py（待写）
+                                                  └──> app/container.py ──> app/api/ ──> app/app.py
 ```
 
 ## 执行顺序
 
 1. 复制 `docs/.env.example` 到项目根目录，改名 `.env`（默认值能用时这步可跳过）
 2. `python tools/init_db.py`
-3. 以后启动应用
+3. `python app/app.py` 启动后端
 
 ## 常见修改
 
