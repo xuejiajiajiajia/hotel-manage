@@ -15,3 +15,13 @@ class SandboxNotFound(DomainError):
 
     def __init__(self, message: str = "推演尚未开始") -> None:
         super().__init__(message)
+
+
+class InvalidCredentials(DomainError):
+    """登录失败。账号不存在和密码不对给同一句话，不让人据此试出哪些账号存在。
+
+    api 层返回 401。
+    """
+
+    def __init__(self, message: str = "账号或密码不正确") -> None:
+        super().__init__(message)

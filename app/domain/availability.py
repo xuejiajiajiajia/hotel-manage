@@ -110,10 +110,15 @@ class Availability:
         """period 这段日期里，该房型还能再卖出几间：取最紧张的那一晚。"""
         return _tightest(self.nightly(type_id, period, today, exclude_res_id)).remaining
 
-    def remaining_by_type(self, period: StayPeriod, today: date) -> dict[int, int]:
-        """所有房型在 period 里各还能卖几间。键是房型编号。"""
+    def remaining_by_type(
+        self, period: StayPeriod, today: date, exclude_res_id: int | None = None
+    ) -> dict[int, int]:
+        """所有房型在 period 里各还能卖几间。键是房型编号。
+
+        exclude_res_id：修改某张预订时，不把它自己算进“已订”。
+        """
         return {
-            room_type.type_id: self.remaining(room_type.type_id, period, today)
+            room_type.type_id: self.remaining(room_type.type_id, period, today, exclude_res_id)
             for room_type in self._room_types.list_all()
             if room_type.type_id is not None
         }

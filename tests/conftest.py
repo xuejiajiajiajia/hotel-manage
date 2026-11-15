@@ -1,11 +1,11 @@
-"""基础设施层测试的公共准备：一个独立的测试库。
+"""需要数据库的测试的公共准备：一个独立的测试库。
 
-这些测试对着真实的 MySQL 跑，但不碰开发用的库：它们用 sql/ 下的脚本另建
+基础设施层和应用层的测试对着真实的 MySQL 跑，但不碰开发用的库：它们用 sql/ 下的脚本另建
 一个 hotel_manage_test（库名是配置里的库名加 _test），整轮测试结束后连同
 它的推演库一起删掉。
 
-连不上 MySQL 或找不到 mysql 客户端时，这个目录下的测试全部跳过，
-领域层的测试不受影响。
+连不上 MySQL 或找不到 mysql 客户端时，用到这些夹具的测试全部跳过；
+领域层的测试不用它们，不受影响。
 """
 
 from __future__ import annotations
@@ -23,7 +23,7 @@ import config
 from infrastructure.db import connect, open_connection, sandbox_name
 from infrastructure.sandbox import Sandbox
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SQL_DIR = PROJECT_ROOT / "sql"
 sys.path.insert(0, str(PROJECT_ROOT / "tools"))
 
@@ -74,7 +74,7 @@ def settings():
         open_connection(base, None).close()
         mysql = init_db.find_mysql()
     except (pymysql.MySQLError, SystemExit) as exc:
-        pytest.skip(f"没有可用的 MySQL，跳过基础设施层测试：{exc}")
+        pytest.skip(f"没有可用的 MySQL，跳过需要数据库的测试：{exc}")
 
     names = (test_settings["database"], sandbox_name(test_settings["database"]))
     _drop(test_settings, *names)

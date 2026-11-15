@@ -334,7 +334,7 @@ stateDiagram-v2
 uv run pytest
 ```
 
-测试在 `tests/domain/`，共 140 个，不需要数据库。涉及仓储的测试用 `fakes.py` 里的内存假仓储代替 MySQL。
+测试在 `tests/domain/`，共 141 个，不需要数据库。涉及仓储的测试用 `fakes.py` 里的内存假仓储代替 MySQL。
 
 | 文件 | 覆盖 |
 |---|---|
