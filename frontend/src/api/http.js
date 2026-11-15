@@ -1,0 +1,57 @@
+// 接口层的唯一出口：所有接口函数都经过这里的 request()。
+// 现在后端还没有接口，请求交给 src/mock/ 里的占位实现。
+// 后端写好后，把 USE_MOCK 改成 false 并补上下面标了 TODO 的 fetch，页面和其他接口文件都不用改。
+
+import { mockRequest } from '../mock/server'
+
+const USE_MOCK = true // TODO: 后端接口可用后改为 false
+
+/** 接口失败时抛出。message 是后端 {"error": "..."} 里的中文提示，status 是 HTTP 状态码。 */
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message)
+    this.status = status
+  }
+}
+
+let onUnauthorized = () => {}
+/** 登记“收到 401 时做什么”（跳回登录页），由 main.js 调用。 */
+export function setUnauthorizedHandler(fn) {
+  onUnauthorized = fn
+}
+
+/**
+ * @param {'GET'|'POST'|'PUT'|'DELETE'} method
+ * @param {string} path  以 /api 开头
+ * @param {{query?: object, body?: object}} [options]
+ * @returns {Promise<any>} 成功时返回响应里 data 字段的内容
+ */
+export async function request(method, path, { query, body } = {}) {
+  let status, payload
+
+  if (USE_MOCK) {
+    ;({ status, payload } = await mockRequest(method, path, query, body))
+  } else {
+    // TODO: 接通后端。大致如下（登录状态靠 session cookie，同源请求会自动带上）：
+    //
+    // const qs = query ? '?' + new URLSearchParams(dropEmpty(query)) : ''
+    // const res = await fetch(path + qs, {
+    //   method,
+    //   headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    //   body: body ? JSON.stringify(body) : undefined,
+    // })
+    // status = res.status
+    // payload = await res.json().catch(() => ({ error: '服务器返回的不是 JSON' }))
+    throw new ApiError('后端接口尚未接通', 0)
+  }
+
+  if (status >= 200 && status < 300) return payload.data
+  // 没登录时访问登录接口以外的地址才需要跳转；登录失败的 401 只提示
+  if (status === 401 && !path.startsWith('/api/auth/')) onUnauthorized()
+  throw new ApiError(payload?.error || '请求失败', status)
+}
+
+export const get = (path, query) => request('GET', path, { query })
+export const post = (path, body) => request('POST', path, { body })
+export const put = (path, body) => request('PUT', path, { body })
+export const del = (path) => request('DELETE', path)
