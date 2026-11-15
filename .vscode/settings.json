@@ -1,0 +1,62 @@
+{
+  // -----------------------------
+  // Explorer: hide noise
+  // -----------------------------
+  "files.exclude": {
+    "**/.git": true,
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "**/.ruff_cache": true,
+    "**/*.log": true,
+    "**/*.tmp": true
+  },
+
+  // -----------------------------
+  // Explorer: compact & readable
+  // -----------------------------
+  "explorer.compactFolders": true,
+  "explorer.sortOrder": "type",
+  "explorer.sortOrderLexicographicOptions": "upper",
+
+  // -----------------------------
+  // Search / watcher: ignore noise
+  // -----------------------------
+  "search.exclude": {
+    "**/.venv": true,
+    "**/__pycache__": true,
+    "uv.lock": true
+  },
+  "files.watcherExclude": {
+    "**/.venv/**": true,
+    "**/__pycache__/**": true
+  },
+
+  // -----------------------------
+  // Files
+  // -----------------------------
+  "files.encoding": "utf8",
+  "files.eol": "\n",
+  "files.associations": {
+    "*.sql": "sql",
+    // VSCode 不内置 TOML。按 ini 显示能有基本高亮，
+    // 也避免被用户级设置或语言自动检测当成 Python、让 Pylance 报一堆假错
+    "*.toml": "ini",
+    "uv.lock": "ini"
+  },
+
+  // -----------------------------
+  // Python
+  // -----------------------------
+  // 用 uv sync 建出来的虚拟环境；用 Anaconda 的话在状态栏里另选解释器即可
+  "python.defaultInterpreterPath": "${workspaceFolder}/.venv/Scripts/python.exe",
+  "python.terminal.activateEnvironment": true,
+  "python.analysis.typeCheckingMode": "standard",
+  // tools/ 下的脚本通过 sys.path 导入 app/ 里的模块
+  "python.analysis.extraPaths": ["app"],
+  "python.analysis.exclude": [
+    "**/.venv",
+    "**/__pycache__",
+    ".local"
+  ],
+  "python.terminal.useEnvFile": true
+}

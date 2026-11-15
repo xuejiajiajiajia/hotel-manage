@@ -1,5 +1,22 @@
 [project]
-name = "database-project"
+name = "hotel-manage"
 version = "0.1.0"
+description = "宾馆客房管理系统：数据库原理与方法课程设计（MySQL + Flask + PyMySQL）"
+readme = "README.md"
 requires-python = ">=3.13"
-dependencies = []
+dependencies = [
+    "flask>=3.1",
+    "pymysql>=1.1",
+    # MySQL 8.4 起默认用 caching_sha2_password 认证，PyMySQL 需要它才能登录
+    "cryptography>=44",
+]
+
+[tool.uv]
+# 这是一个应用，不是要发布的库：只装依赖，不把项目本身打包安装
+package = false
+
+[tool.pyright]
+include = ["app", "tools"]
+# tools/ 下的脚本通过 sys.path 导入 app/ 里的模块
+extraPaths = ["app"]
+typeCheckingMode = "standard"

@@ -1,0 +1,23 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "初始化数据库（含演练数据）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/tools/init_db.py",
+      "args": ["--seed"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    },
+    {
+      "name": "查看数据库状态（不改数据）",
+      "type": "debugpy",
+      "request": "launch",
+      "program": "${workspaceFolder}/tools/init_db.py",
+      "args": ["--status"],
+      "console": "integratedTerminal",
+      "cwd": "${workspaceFolder}"
+    }
+  ]
+}
