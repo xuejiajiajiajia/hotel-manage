@@ -24,7 +24,10 @@
 | `sql/demo_data.sql` | 演练数据：客人、预订、入住单、消费 | 初始化工具、DBeaver | ✅ |
 | `tools/init_db.py` | 登录 MySQL，按顺序执行上面的 SQL，最后自检 | 人 | ✅ |
 | `tools/sandbox.py` | 推演库的命令行工具：创建、拨时间、查看、丢弃 | 人 | ✅ |
-| `app/application/` | 应用层。目前有时钟接口 `clock.py`、只读查询的接口 `queries.py` | 用例（待写）、基础设施层 | ✅ |
+| `app/application/` | 应用层：用例（登录、操作员、房型与客房、客人、可用性、预订、入住单、报表），以及时钟、查询、推演管理的接口 | API 层（待写） | ✅ |
+| `app/container.py` | 把基础设施层的实现交给用例，并为每次请求统一发放一个数据库连接 | API 层（待写）、测试 | ✅ |
+| `tests/application/` | 用例的集成测试，经由 `container.py` 使用真实的仓储 | 人 | ✅ |
+| `tests/conftest.py` | 需要数据库的测试共用的夹具：独立的测试库、自动回滚的事务、推演库 | 测试 | ✅ |
 | `app/infrastructure/` | 基础设施层：连接与事务 `db.py`、报错翻译 `errors.py`、六个仓储和只读查询 `mysql/`、时钟实现 `clock.py`、推演管理 `sandbox.py`、密码哈希 `security.py` | 工具、用例（待写） | ✅ |
 | `tests/infrastructure/` | 基础设施层集成测试，对着 MySQL 里一个独立的测试库跑，连不上时自动跳过 | 人 | ✅ |
 | `pyproject.toml` | 项目元数据与依赖：Flask、PyMySQL、cryptography | uv / pip / IDE | ✅ |

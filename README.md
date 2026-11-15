@@ -6,7 +6,7 @@
 - 技术栈：MySQL 8 + Flask + PyMySQL
 - 数据库：`hotel_manage`（独立库，不与其它课程设计共用）
 - 规模：7 张表、3 个视图、1 个存储过程、1 个触发器
-- 进度：**数据库和领域层已完成**；基础设施层、应用层、API、前端待开发
+- 进度：**数据库、领域层、基础设施层、应用层已完成**；API 层未开始；前端界面在另一个分支上，尚未合并
 
 ## 目录结构
 
@@ -14,8 +14,9 @@
 hotel-manage/
 ├── app/                  后端，Python 的导入根目录
 │   ├── config.py         数据库连接配置，读 .env 或默认值
+│   ├── container.py      组装各层，并统一发放数据库连接
 │   ├── domain/           领域层：业务对象、业务规则、仓储接口
-│   ├── application/      应用层：目前有时钟接口、只读查询的接口
+│   ├── application/      应用层：用例，以及时钟、查询、推演管理的接口
 │   └── infrastructure/   基础设施层：连接与事务、报错翻译、仓储、只读查询、时钟、推演、密码哈希
 ├── sql/
 │   ├── initial.sql       建库、表、视图、存储过程、触发器（不含数据）
@@ -26,7 +27,8 @@ hotel-manage/
 │   └── sandbox.py        推演库工具：创建、拨时间、查看、丢弃
 ├── tests/
 │   ├── domain/           领域层单元测试，不需要数据库
-│   └── infrastructure/   基础设施层集成测试，需要 MySQL
+│   ├── infrastructure/   基础设施层集成测试，需要 MySQL
+│   └── application/      用例的集成测试，需要 MySQL
 ├── docs/
 │   ├── architecture.md   系统架构：分层、依赖方向、层间约定
 │   ├── domain.md         领域模型：对象、规则、状态流转
@@ -91,10 +93,10 @@ python tools\init_db.py
 uv run pytest
 ```
 
-共 312 个测试：
+共 398 个测试：
 
-- 领域层 140 个单元测试，不需要数据库，不到一秒跑完。
-- 基础设施层 172 个测试，其中多数对着 MySQL 跑，约半分钟。它们自己另建一个 `hotel_manage_test` 库，跑完删除，不碰开发用的库；连不上 MySQL 时自动跳过。
+- 领域层 141 个单元测试，不需要数据库，不到一秒跑完。
+- 基础设施层 172 个、应用层 85 个测试，其中多数对着 MySQL 跑，合计约一分钟。它们自己另建一个 `hotel_manage_test` 库，跑完删除，不碰开发用的库；连不上 MySQL 时自动跳过。
 
 只跑领域层：`uv run pytest tests/domain`。
 

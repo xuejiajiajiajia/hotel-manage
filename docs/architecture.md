@@ -9,9 +9,9 @@
 | 部分 | 目录 | 状态 |
 |---|---|---|
 | 数据库 | `sql/` | 已完成，表结构已按领域模型调整（见文末） |
-| 领域层 | `app/domain/` | 已完成，140 个单元测试 |
+| 领域层 | `app/domain/` | 已完成，141 个单元测试 |
 | 基础设施层 | `app/infrastructure/` | 已完成：连接与事务、数据库报错到业务异常的翻译、六个仓储和只读查询的 MySQL 实现、时钟、推演、密码哈希，均有集成测试 |
-| 应用层 | `app/application/` | 时钟接口、只读查询的接口已定义；用例未开始 |
+| 应用层 | `app/application/` | 已完成：用例、时钟接口、查询接口；由 `app/container.py` 组装。有集成测试 |
 | API 层 | `app/api/` | 未开始 |
 | 前端 | `frontend/` | 未开始 |
 
@@ -43,7 +43,7 @@ flowchart TB
 
 这样做的好处：
 
-- 业务规则可以脱离数据库测试。领域层的 140 个测试 0.2 秒跑完，不需要启动 MySQL。
+- 业务规则可以脱离数据库测试。领域层的 141 个测试 0.2 秒跑完，不需要启动 MySQL。
 - 换数据库、换 Web 框架都不用改业务规则。
 - 每条业务规则只有一个地方可找。
 
@@ -52,7 +52,7 @@ flowchart TB
 | 层 | 负责 | 不负责 |
 |---|---|---|
 | API 层 | 把 HTTP 请求翻译成对用例的调用，把结果翻译成 JSON；检查是否登录、是否管理员；把业务异常翻译成状态码 | 任何业务判断 |
-| 应用层 | 一个用例对应用户的一个操作（开房、退房、新建预订）：取出对象、调用领域对象的方法、保存，整个过程在一个事务里 | 规则本身；HTTP；SQL |
+| 应用层 | 一个用例对应用户的一个操作（开房、退房、新建预订）：取出对象、调用领域对象的方法、保存，整个过程在一个事务里 | 规则本身；HTTP；SQL；是否登录、是否管理员 |
 | 领域层 | 规则本身：房态怎么流转、账单怎么算、还有没有房；定义仓储接口 | 数据怎么存；请求怎么来 |
 | 基础设施层 | 用 SQL 实现仓储接口；管理连接和事务；把数据库报错翻译成业务异常 | 业务判断 |
 
@@ -62,11 +62,13 @@ flowchart TB
 app/
 ├── app.py              入口：创建 Flask 应用、注册蓝图
 ├── config.py           数据库连接配置
-├── container.py        组装：把 MySQL 实现注入用例（唯一知道“用的是 MySQL”的地方）
+├── container.py        组装：把 MySQL 实现注入用例，并统一发放数据库连接（已实现）
 ├── api/                API 层：每个模块一个蓝图，外加序列化和统一错误处理
-├── application/        应用层：用例和只读查询接口
-│   ├── clock.py        时钟接口（已实现）
-│   └── queries.py      只读查询的接口和返回的数据结构（已实现）
+├── application/        应用层（已实现）
+│   ├── clock.py        时钟接口
+│   ├── queries.py      只读查询的接口和返回的数据结构
+│   ├── sandbox.py      推演管理的接口
+│   └── auth.py 等       用例：登录、操作员、房型与客房、客人、可用性、预订、入住单、报表
 ├── domain/             领域层（已实现）
 └── infrastructure/     基础设施层
     ├── db.py           连接与事务；按模式选择连哪个库（已实现）
@@ -77,8 +79,10 @@ app/
     └── mysql/          仓储和只读查询的实现，SQL 都在这里（已实现）
 frontend/               前端
 tests/
-├── domain/             领域层单元测试（已实现），不需要数据库
-└── infrastructure/     基础设施层集成测试（已实现），对着真实 MySQL 的独立测试库
+├── conftest.py         需要数据库的测试共用的夹具：独立的测试库、自动回滚的事务
+├── domain/             领域层单元测试，不需要数据库
+├── infrastructure/     基础设施层集成测试，对着真实 MySQL 的独立测试库
+└── application/        用例的集成测试，经由 container 使用真实的仓储
 tools/
 ├── init_db.py          建库与初始化
 └── sandbox.py          推演库的命令行工具
@@ -94,13 +98,13 @@ tools/
 sequenceDiagram
     participant FE as 前端
     participant API as API 层
-    participant UC as 用例 OpenRoom
+    participant UC as 用例 stays.open_room
     participant D as 领域对象
     participant R as 仓储（MySQL 实现）
 
     FE->>API: POST /api/stays {guest_id, room_no, ...}
     API->>API: 检查登录；JSON 转成 int / date / Decimal
-    API->>UC: execute(guest_id, room_no, operator_id, ...)
+    API->>UC: open_room(guest_id, room_no, operator_id, ...)
     activate UC
     Note over UC: 开始事务
     UC->>R: rooms.get(room_no)、room_types.get(type_id)
@@ -140,17 +144,20 @@ sequenceDiagram
 
 **应用层 → 基础设施层**
 
-应用层只认识 `domain/repositories.py` 里的接口。具体实现由 `container.py` 在每个请求里组装并传入：
+应用层只认识接口：仓储接口（`domain/repositories.py`）、查询接口、时钟接口。具体实现由 `app/container.py` 组装并传入。整个程序里只有它知道“用的是 MySQL”。不使用依赖注入框架，手写构造函数调用即可。
+
+**数据库连接由一处统一发出。** 一次请求对应一个 `Container`：
 
 ```python
-# container.py（示意）
-def open_room() -> OpenRoom:
-    db = get_db()                      # 当前请求的数据库连接
-    return OpenRoom(MySQLRoomRepository(db), MySQLStayRepository(db),
-                    MySQLRoomTypeRepository(db), MySQLUnitOfWork(db))
+with open_container(mode) as c:      # 按模式建立一个连接
+    c.stays.check_out(stay_id)       # 用例从 c 上取
+# 离开 with 时连接关闭
 ```
 
-不使用依赖注入框架，手写构造函数调用即可。
+- 账号密码只来自 `config.db_settings()`；真正建立连接的只有 `infrastructure/db.py` 一处。
+- 这次请求用到的仓储、查询、时钟、事务全都共用 `open_container` 建立的那一个连接。仓储和查询自己从不连库，也不知道连的是真实库还是推演库。
+- `Container` 同时持有这次请求唯一的 `FrozenClock`，所有用例共用同一个“现在”。
+- 例外：推演库的创建和删除需要一个不选库的管理连接，由 `sandbox_manager()` 提供，它内部仍通过 `db.py` 的同一个函数建立连接。
 
 **事务**
 
@@ -177,6 +184,40 @@ def open_room() -> OpenRoom:
 具体提示按约束的名字查表，约束名定义在 `sql/initial.sql`。改了那边的约束名，`errors.py` 里的对照表要跟着改，否则只会得到一句通用提示。
 
 CHECK、非空、超长这几类正常情况下不会出现，因为领域层在写库之前已经校验过；出现了说明有校验漏掉，所以提示里带着约束名或列名，便于排查。
+
+## 用例
+
+应用层的用例按业务分组，每组一个类，类里每个方法是一个用例。api 层通过 `Container` 上的同名属性取用。
+
+| 分组 | 取用 | 用例 |
+|---|---|---|
+| 登录 | `c.auth` | 登录、取当前操作员、修改自己的密码 |
+| 操作员 | `c.users` | 列表、新建、改姓名和角色、重设密码、删除 |
+| 房型 | `c.room_types` | 列表、新建、修改（含调价）、删除 |
+| 客房 | `c.rooms` | 列表、房态统计、新建、修改、删除、清扫完成、报修、修好 |
+| 客人 | `c.guests` | 查找、新建、修改、删除 |
+| 可用性 | `c.availability` | 各房型在一段日期里的剩余间数、某房型逐晚的明细 |
+| 预订 | `c.reservations` | 列表、新建、修改、取消、标记未到、办理入住 |
+| 入住单 | `c.stays` | 列表、详情、账单、散客开房、记消费、撤销消费、续住或提前离店、补押金、退房 |
+| 报表 | `c.reports` | 营收报表（合计、按天、按房型、明细）、在住客人的预计收入 |
+
+约定：
+
+- **写数据的用例都是同一个套路**：开事务，用仓储取出领域对象，调用它的方法，存回去。规则在领域对象和领域服务里，用例只负责把步骤串起来。
+- **开房、预订客人入住、续住一律经过领域服务 `FrontDesk`**，不直接改房态。这样“被预订占着的房不能再分配给别人”就不可能被绕过。
+- **新建和修改预订都先问可用性**；修改时不把这张预订自己算进“已订”。
+- **读数据的用例直接转交给查询接口**。需要规则才能算的（账单、可用性）交给领域层。
+- **时间只从注入的时钟取**，用例里不出现系统时间。
+- **权限不在用例里判断**。“是否登录”“是否管理员”由 api 层负责；用例只在需要记录经办人时接收操作员编号。
+- **输入是基本类型**（`int`、`str`、`date`、`Decimal`），输出是领域对象、查询的数据结构或专门的结果对象（如账单 `Bill`、办理入住的结果 `CheckInResult`、营收报表 `RevenueReport`）。不涉及 HTTP 和 JSON。
+- **事务的边界就是一个用例**：中途任何一步失败，这个用例里已经写入的内容全部撤销。
+
+应用层自己的两个异常（`application/errors.py`）：
+
+| 异常 | 含义 | 状态码 |
+|---|---|---|
+| `InvalidCredentials` | 登录失败。账号不存在和密码不对给同一句提示 | 401 |
+| `SandboxNotFound` | 请求要在推演模式下工作，但推演库不存在 | 409 |
 
 ## 时间与推演
 
