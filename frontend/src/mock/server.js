@@ -1,7 +1,7 @@
-// 占位的“后端”：按 docs/frontend-api.md 的接口清单，在浏览器内存里处理请求。
+// 占位的“后端”：按 docs/api.md 的接口协议，在浏览器内存里处理请求。
 // 这里把 docs/domain.md 的主要规则照着模拟了一遍（房态流转、逐晚可用性、账单、
 // 唯一性、权限），目的是让界面能演示被拒绝时的中文提示。
-// 真正的规则以后端领域层为准；接通后端后这个目录整个不再使用。
+// 真正的规则以后端领域层为准。只有用 `npm run dev:mock` 启动时才会用到这个目录。
 
 import { createDb } from './db'
 import { addDays, diffDays, eachNight, fmtDate, isDate } from '../utils/date'
@@ -169,12 +169,13 @@ function stayView(s, withCharges = false) {
     ...rest,
     guest_name: g?.guest_name,
     phone: g?.phone,
+    member_level: g?.member_level,
+    type_id: room?.type_id ?? null,
     type_name: room ? typeOf(room.type_id)?.type_name : null,
     operator_name: userOf(s.operator_id)?.real_name,
     charges_total: sum(charges, (c) => c.amount),
   }
   if (withCharges) {
-    view.member_level = g?.member_level
     view.charges = charges.map((c) => ({ ...c }))
   }
   return view
@@ -260,7 +261,7 @@ let currentUserId = Number(sessionStorage.getItem('mock_user_id')) || null
 
 route('POST', '/api/auth/login', ({ body }) => {
   const u = db.users.find((x) => x.account === str(body.account))
-  if (!u || u.password !== body.password) throw new HttpError(401, '账号或密码错误')
+  if (!u || u.password !== body.password) throw new HttpError(401, '账号或密码不正确')
   currentUserId = u.user_id
   sessionStorage.setItem('mock_user_id', String(u.user_id))
   return userView(u)
@@ -295,8 +296,7 @@ route('POST', '/api/sandbox/advance', ({ body }) => {
 }, { admin: true })
 
 route('DELETE', '/api/sandbox', () => {
-  if (!sandbox) throw sandboxMissing()
-  sandbox = null
+  sandbox = null // 原本就不存在也算成功
   return null
 }, { admin: true })
 

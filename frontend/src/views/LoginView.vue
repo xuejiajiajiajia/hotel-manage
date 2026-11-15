@@ -19,7 +19,8 @@ async function submit() {
   if (ok) router.push(route.query.redirect || '/')
 }
 
-// 演示账号：接通后端后把这一块删掉
+// 演示账号的提示只在占位模式（npm run dev:mock）下显示，密码对应占位数据
+const showDemo = import.meta.env.VITE_USE_MOCK === '1'
 const demoAccounts = [
   { role: '管理员', account: 'admin', password: 'admin123' },
   { role: '前台', account: 'front01', password: '123456' },
@@ -45,7 +46,7 @@ function fill(a) {
         <el-button type="primary" size="large" :loading="loading" style="width: 100%" @click="submit">登录</el-button>
       </el-form>
 
-      <div class="demo">
+      <div v-if="showDemo" class="demo">
         <div class="hint">演示账号（点击填入）</div>
         <div v-for="a in demoAccounts" :key="a.account" class="demo-row" @click="fill(a)">
           <el-tag size="small" :type="a.role === '管理员' ? 'danger' : 'primary'" effect="plain">{{ a.role }}</el-tag>
