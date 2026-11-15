@@ -10,8 +10,8 @@
 |---|---|---|
 | 数据库 | `sql/` | 已完成，表结构已按领域模型调整（见文末） |
 | 领域层 | `app/domain/` | 已完成，140 个单元测试 |
-| 基础设施层 | `app/infrastructure/` | 已完成：连接与事务、数据库报错到业务异常的翻译、六个仓储的 MySQL 实现、时钟、推演、密码哈希，均有集成测试。只读查询的实现随应用层一起做 |
-| 应用层 | `app/application/` | 时钟接口已定义；用例未开始 |
+| 基础设施层 | `app/infrastructure/` | 已完成：连接与事务、数据库报错到业务异常的翻译、六个仓储和只读查询的 MySQL 实现、时钟、推演、密码哈希，均有集成测试 |
+| 应用层 | `app/application/` | 时钟接口、只读查询的接口已定义；用例未开始 |
 | API 层 | `app/api/` | 未开始 |
 | 前端 | `frontend/` | 未开始 |
 
@@ -65,7 +65,8 @@ app/
 ├── container.py        组装：把 MySQL 实现注入用例（唯一知道“用的是 MySQL”的地方）
 ├── api/                API 层：每个模块一个蓝图，外加序列化和统一错误处理
 ├── application/        应用层：用例和只读查询接口
-│   └── clock.py        时钟接口（已实现）
+│   ├── clock.py        时钟接口（已实现）
+│   └── queries.py      只读查询的接口和返回的数据结构（已实现）
 ├── domain/             领域层（已实现）
 └── infrastructure/     基础设施层
     ├── db.py           连接与事务；按模式选择连哪个库（已实现）
@@ -73,7 +74,7 @@ app/
     ├── clock.py        时钟的两个实现：真实时间、推演时间（已实现）
     ├── sandbox.py      推演库的创建、前进、丢弃（已实现）
     ├── security.py     密码哈希（已实现）
-    └── mysql/          每个仓储一个实现，SQL 都在这里（已实现）
+    └── mysql/          仓储和只读查询的实现，SQL 都在这里（已实现）
 frontend/               前端
 tests/
 ├── domain/             领域层单元测试（已实现），不需要数据库
@@ -249,19 +250,46 @@ python tools\sandbox.py end
 
 ## 只读查询走捷径
 
-上面是“改数据”的路径。列表页、房态图、报表这些只读请求，不把数据还原成领域对象再转回 JSON，而是走一条更短的路：
+上面是“改数据”的路径。列表页、房态图、报表这些只读请求，不把数据还原成领域对象再转回去，而是走一条更短的路：
 
 ```
-API 层 → 查询接口（定义在应用层）→ MySQL 实现（直接查视图，返回字典列表）
+API 层 → 查询接口（定义在应用层）→ MySQL 实现（一次查出页面要显示的信息）
 ```
+
+和仓储的分工：
+
+| | 仓储 | 查询 |
+|---|---|---|
+| 为什么服务 | 改数据 | 看数据 |
+| 接口定义在 | 领域层 `domain/repositories.py` | 应用层 `application/queries.py` |
+| 返回 | 完整的领域对象，可以调用它的方法 | 只读的数据结构，常常跨几张表（入住单带上客人姓名、房型名） |
+| 实现在 | `infrastructure/mysql/*_repo.py` | `infrastructure/mysql/queries.py` |
+
+查询返回的是普通的 Python 对象：金额是 `Decimal`，日期是 `date` / `datetime`，状态是领域层的枚举，字段按领域层的叫法命名（`stay_id`、`status`）。它们和 HTTP、JSON 无关，怎么变成接口的返回值由 API 层决定。
+
+查询只读，不做业务判断，也不依赖“现在是什么时间”。
+
+| 查询接口 | 方法 | 用在哪 |
+|---|---|---|
+| `RoomQueries` | `room_types()`、`rooms()`、`occupancy()` | 房型管理、客房列表、首页房态图和统计卡片 |
+| `GuestQueries` | `guests(keyword)` | 客人列表与查找 |
+| `UserQueries` | `users()` | 操作员列表，不含密码 |
+| `ReservationQueries` | `reservations(status)` | 预订列表 |
+| `StayQueries` | `stays(status)`、`stay(stay_id)` | 入住单列表与详情的显示信息 |
+| `ReportQueries` | `revenue(date_from, date_to)` | 营收报表的明细 |
 
 数据库里的三个视图在这里使用：
 
 | 视图 | 用在哪 |
 |---|---|
-| `v_room_status` | 首页房态图、客房列表 |
-| `v_occupancy` | 首页入住率卡片 |
-| `v_revenue` | 营收报表 |
+| `v_room_status` | `rooms()`：房号、楼层、房型名、单价、状态、备注 |
+| `v_occupancy` | `occupancy()` |
+| `v_revenue` | `revenue()`：只包含已退房的入住单 |
+
+不属于查询的：
+
+- **需要领域规则才能算出来的数据**，如某房型还剩几间、在住客人此刻的账单。它们由领域层计算（`Availability`、`Stay.bill_at`），不是一条 SQL 能回答的。
+- **按天、按房型的营收汇总**。`revenue()` 给出明细，汇总是对明细的再加工，放在用例里。
 
 领域模型只为有规则的写操作服务。
 

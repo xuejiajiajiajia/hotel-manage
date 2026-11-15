@@ -24,8 +24,8 @@
 | `sql/demo_data.sql` | 演练数据：客人、预订、入住单、消费 | 初始化工具、DBeaver | ✅ |
 | `tools/init_db.py` | 登录 MySQL，按顺序执行上面的 SQL，最后自检 | 人 | ✅ |
 | `tools/sandbox.py` | 推演库的命令行工具：创建、拨时间、查看、丢弃 | 人 | ✅ |
-| `app/application/` | 应用层。目前只有时钟接口 `clock.py` | 用例（待写）、基础设施层 | ✅ |
-| `app/infrastructure/` | 基础设施层：连接与事务 `db.py`、报错翻译 `errors.py`、六个仓储 `mysql/`、时钟实现 `clock.py`、推演管理 `sandbox.py`、密码哈希 `security.py` | 工具、用例（待写） | ✅ |
+| `app/application/` | 应用层。目前有时钟接口 `clock.py`、只读查询的接口 `queries.py` | 用例（待写）、基础设施层 | ✅ |
+| `app/infrastructure/` | 基础设施层：连接与事务 `db.py`、报错翻译 `errors.py`、六个仓储和只读查询 `mysql/`、时钟实现 `clock.py`、推演管理 `sandbox.py`、密码哈希 `security.py` | 工具、用例（待写） | ✅ |
 | `tests/infrastructure/` | 基础设施层集成测试，对着 MySQL 里一个独立的测试库跑，连不上时自动跳过 | 人 | ✅ |
 | `pyproject.toml` | 项目元数据与依赖：Flask、PyMySQL、cryptography | uv / pip / IDE | ✅ |
 | `uv.lock` | 依赖的精确版本，`uv sync` 按它安装 | uv | ✅ |
