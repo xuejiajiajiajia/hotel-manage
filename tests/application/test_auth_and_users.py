@@ -3,7 +3,7 @@
 import pytest
 
 from application.errors import InvalidCredentials
-from domain.errors import AlreadyExists, InUse, NotFound, ValidationError
+from domain.errors import AlreadyExists, InUse, InvalidState, NotFound, ValidationError
 from domain.values import Role
 
 
@@ -105,15 +105,65 @@ def test_reset_password_without_the_old_one(app):
 
 def test_delete_user(app):
     user_id = app.users.create("temp01", "secret99", "临时工", "前台")
-    app.users.delete(user_id)
+    app.users.delete(user_id, acting_user_id=1)
     with pytest.raises(InvalidCredentials):
         app.auth.login("temp01", "secret99")
     with pytest.raises(NotFound):
-        app.users.delete(user_id)
+        app.users.delete(user_id, acting_user_id=1)
 
 
 def test_user_who_handled_stays_cannot_be_deleted(app):
     with pytest.raises(InUse) as info:
-        app.users.delete(2)  # front01 办理过入住单
+        app.users.delete(2, acting_user_id=1)  # front01 办理过入住单
     assert info.value.message == "这位操作员办理过入住单，不能删除"
     assert app.auth.login("front01", "123456")
+
+
+# ---- 删除和降级的限制 ----
+
+def test_cannot_delete_yourself(app):
+    second_admin = app.users.create("admin02", "secret99", "第二位管理员", "管理员")
+    with pytest.raises(InvalidState) as info:
+        app.users.delete(second_admin, acting_user_id=second_admin)  # 还有别的管理员也不行
+    assert info.value.message == "不能删除当前登录的账号"
+    assert app.auth.login("admin02", "secret99")
+
+
+def test_cannot_delete_the_last_admin(app):
+    # 只有 admin 一个管理员。即使是别人来删也不行
+    front = app.users.create("front09", "secret99", "前台小赵", "前台")
+    with pytest.raises(InvalidState) as info:
+        app.users.delete(1, acting_user_id=front)
+    assert info.value.message == "至少要保留一个管理员"
+    assert app.auth.login("admin", "admin123")
+
+
+def test_an_admin_can_be_deleted_when_another_remains(app):
+    second_admin = app.users.create("admin02", "secret99", "第二位管理员", "管理员")
+    third_admin = app.users.create("admin03", "secret99", "第三位管理员", "管理员")
+    app.users.delete(third_admin, acting_user_id=second_admin)
+    assert [u.account for u in app.users.list_all() if u.role is Role.ADMIN] == ["admin", "admin02"]
+
+
+def test_cannot_demote_the_last_admin(app):
+    with pytest.raises(InvalidState) as info:
+        app.users.update(1, "系统管理员", "前台")
+    assert info.value.message == "至少要保留一个管理员"
+    assert app.auth.login("admin", "admin123").role is Role.ADMIN  # 没有被改掉
+
+    app.users.update(1, "总管理员", "管理员")  # 只改名字、角色不变是可以的
+    assert app.auth.current_user(1).real_name == "总管理员"
+
+
+def test_an_admin_can_be_demoted_when_another_remains(app):
+    app.users.update(2, "王经理", "管理员")  # 先把 front01 升为管理员
+    app.users.update(1, "系统管理员", "前台")  # 再把 admin 降为前台
+    assert app.auth.current_user(1).role is Role.FRONT_DESK
+    with pytest.raises(InvalidState):
+        app.users.update(2, "王经理", "前台")  # 现在 front01 是唯一的管理员了
+
+
+def test_deleting_a_front_desk_user_is_not_limited_by_admin_count(app):
+    front = app.users.create("front09", "secret99", "前台小赵", "前台")
+    app.users.delete(front, acting_user_id=1)  # 只有一个管理员，但删的是前台
+    assert "front09" not in [u.account for u in app.users.list_all()]
