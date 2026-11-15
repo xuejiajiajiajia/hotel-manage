@@ -69,8 +69,9 @@ hotel-manage/
 │   ├── frontend.md       前端说明：结构、启动方式、接口层、时间与推演的界面
 │   ├── domain.md         领域模型：对象、规则、状态流转
 │   ├── database.md       数据库结构：表、字段、约束、视图、存储过程、触发器
-│   ├── files.md          每个文件的作用与调用关系
-│   └── .env.example      连接串模板
+│   ├── files.md          代码导览：按功能找代码，每个文件的作用
+│   ├── tools.md          配置与工具：连接配置、四个命令行工具的用法
+│   └── .env.example      .env 的模板
 ├── pyproject.toml        依赖声明
 ├── .gitignore
 └── README.md
@@ -229,7 +230,8 @@ python tools\sandbox.py end            丢弃推演库
 - [前端说明](docs/frontend.md)：目录结构、启动方式、接口层、时间与推演模式在界面上的做法
 - [领域模型](docs/domain.md)：业务对象、规则、状态流转图
 - [数据库结构](docs/database.md)：E-R 图、每张表的字段与约束、视图、存储过程、触发器
-- [文件说明](docs/files.md)：每个文件的职责、调用关系、常见修改位置
+- [代码导览](docs/files.md)：某个功能的代码在哪几个文件里，每个文件是干什么的
+- [配置与工具](docs/tools.md)：连接配置、初始化、一键启动、端口、推演四个工具的用法，常见修改该改哪里
 
 ## 环境
 
