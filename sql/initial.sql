@@ -3,12 +3,12 @@
 -- 内容：建库 + 7 张表 + 3 个视图 + 1 个存储过程 + 1 个触发器
 -- 不含任何 INSERT：演示数据见 demo_data.sql
 -- 执行：DBeaver 里 Alt+X，或命令行 source sql/initial.sql
--- 注意：开头会 DROP 掉已有的 hotel 库，库里的数据会一起清空
+-- 注意：开头会 DROP 掉已有的 hotel_manage 库，库里的数据会一起清空
 -- ============================================================
 
-DROP DATABASE IF EXISTS hotel;
-CREATE DATABASE hotel DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
-USE hotel;
+DROP DATABASE IF EXISTS hotel_manage;
+CREATE DATABASE hotel_manage DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;
+USE hotel_manage;
 
 
 -- ------------------------------------------------------------
@@ -271,5 +271,5 @@ DELIMITER ;
 -- ------------------------------------------------------------
 SELECT TABLE_NAME AS 对象, TABLE_TYPE AS 类型
 FROM information_schema.TABLES
-WHERE TABLE_SCHEMA = 'hotel'
+WHERE TABLE_SCHEMA = 'hotel_manage'
 ORDER BY TABLE_TYPE, TABLE_NAME;
