@@ -7,7 +7,7 @@ import {
 } from '../api/reservations'
 import { getRemainingByType } from '../api/availability'
 import { attempt, confirm } from '../utils/feedback'
-import { addDays, diffDays, today } from '../utils/date'
+import { addDays, diffDays, isBeforeToday, today } from '../utils/date'
 import { RES_STATUS_TYPE, yuan } from '../utils/format'
 import GuestPicker from '../components/GuestPicker.vue'
 import ReservationCheckInDialog from '../components/ReservationCheckInDialog.vue'
@@ -25,7 +25,6 @@ async function load() {
 }
 onMounted(load)
 
-const beforeToday = (date) => date < new Date(new Date().setHours(0, 0, 0, 0))
 
 // ----- 新建 / 修改：两者共用一个对话框，修改时客人和房型不能改 -----
 const showForm = ref(false)
@@ -179,7 +178,7 @@ const canNoShow = (r) => r.arrive_date <= today()
             range-separator="至"
             start-placeholder="抵店日"
             end-placeholder="离店日"
-            :disabled-date="beforeToday"
+            :disabled-date="isBeforeToday"
             :clearable="false"
           />
           <span class="muted" style="margin-left: 12px">共 {{ nights }} 晚</span>

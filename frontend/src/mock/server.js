@@ -3,17 +3,43 @@
 // 唯一性、权限），目的是让界面能演示被拒绝时的中文提示。
 // 真正的规则以后端领域层为准；接通后端后这个目录整个不再使用。
 
-import { db, nextId } from './db'
-import { today, addDays, diffDays, nowString, eachNight, isDate } from '../utils/date'
+import { createDb } from './db'
+import { addDays, diffDays, eachNight, fmtDate, isDate } from '../utils/date'
 
 const DELAY_MS = 300
 
 class HttpError extends Error {
-  constructor(status, message) {
+  constructor(status, message, code) {
     super(message)
     this.status = status
+    this.code = code
   }
 }
+
+// ---------- 两份数据与时间 ----------
+// 这里是“后端”，所以可以读系统时间；页面那边只认这里通过 X-Now 给出的时间。
+
+const pad = (n) => String(n).padStart(2, '0')
+const hms = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`
+const iso = (d) => `${fmtDate(d)}T${hms(d)}` // 接口里的时间：2026-11-16T14:20:00
+
+const realDb = createDb(fmtDate(new Date())) // 正常模式的“真实数据”
+let sandbox = null // 推演副本：{ db, created_at, offset_seconds }；全局只有一个，所有人共享
+
+const timeFor = (sim) => new Date(Date.now() + (sim && sandbox ? sandbox.offset_seconds * 1000 : 0))
+
+// 当前这次请求用的数据和时间，由 mockRequest 在调用处理函数前设好
+let db = realDb
+let NOW = new Date()
+const today = () => fmtDate(NOW)
+const nowString = () => `${fmtDate(NOW)} ${hms(NOW)}` // 存进“数据库”的时间
+const nextId = (name) => ++db.seq[name]
+
+const sandboxView = () =>
+  sandbox
+    ? { exists: true, created_at: sandbox.created_at, now: iso(timeFor(true)), offset_seconds: sandbox.offset_seconds }
+    : { exists: false, created_at: null, now: null, offset_seconds: null }
+const sandboxMissing = () => new HttpError(409, '推演尚未开始', 'SANDBOX_NOT_FOUND')
 const invalid = (m) => new HttpError(400, m) // ValidationError
 const notFound = (m) => new HttpError(404, m) // NotFound
 const conflict = (m) => new HttpError(409, m) // InvalidState / NoAvailability / AlreadyExists / InUse
@@ -247,6 +273,32 @@ route('POST', '/api/auth/logout', () => {
 }, { public: true })
 
 route('GET', '/api/auth/me', ({ user }) => userView(user))
+
+// ----- 时钟与推演副本 -----
+
+route('GET', '/api/clock', ({ sim }) => ({ now: iso(NOW), today: today(), mode: sim ? 'sim' : 'normal' }), { public: true })
+
+route('GET', '/api/sandbox', () => sandboxView())
+
+// 创建：把真实数据此刻的状态复制一份，偏移量为零；已有副本则先丢弃再建
+route('POST', '/api/sandbox', () => {
+  sandbox = { db: JSON.parse(JSON.stringify(realDb)), created_at: iso(new Date()), offset_seconds: 0 }
+  return sandboxView()
+}, { admin: true })
+
+route('POST', '/api/sandbox/advance', ({ body }) => {
+  if (!sandbox) throw sandboxMissing()
+  const seconds = Number(body.seconds)
+  if (!Number.isInteger(seconds) || seconds <= 0) throw invalid('往前拨的时间必须是正数')
+  sandbox.offset_seconds += seconds
+  return sandboxView()
+}, { admin: true })
+
+route('DELETE', '/api/sandbox', () => {
+  if (!sandbox) throw sandboxMissing()
+  sandbox = null
+  return null
+}, { admin: true })
 
 // 修改自己的密码：任何角色都可以，但要先验证旧密码
 route('POST', '/api/auth/password', ({ body, user }) => {
@@ -713,6 +765,17 @@ route('GET', '/api/reports/revenue', ({ query }) => {
   }
 }, { admin: true })
 
+// 在住客人的预计收入：按“如果现在退房”的账单估算，还没结账，不计入上面的营收
+route('GET', '/api/reports/in-house-estimate', () => {
+  const bills = db.stays.filter((s) => s.status === '在住').map((s) => billOf(s, today()))
+  return {
+    stay_count: bills.length,
+    room_fee: sum(bills, (b) => b.room_fee),
+    charges: sum(bills, (b) => b.charges),
+    total: sum(bills, (b) => b.total),
+  }
+}, { admin: true })
+
 // ---------- 入口 ----------
 
 function match(method, path) {
@@ -732,22 +795,39 @@ function match(method, path) {
   return null
 }
 
-/** 返回 { status, payload }，payload 是 {data: ...} 或 {error: '中文提示'}，与真实后端的响应一致。 */
-export async function mockRequest(method, path, query = {}, body = {}) {
+/**
+ * 返回 { status, headers, payload }，与真实后端的响应一致：
+ * payload 是 {data: ...} 或 {error: '中文提示'}，headers 里带 X-Now。
+ * 请求头带 X-Mode: sim 时用推演副本和推演时间，否则用真实数据和真实时间。
+ */
+export async function mockRequest(method, path, query = {}, body = {}, headers = {}) {
   await new Promise((resolve) => setTimeout(resolve, DELAY_MS))
+  const sim = headers['X-Mode'] === 'sim'
+  let status, payload
   try {
     const m = match(method, path)
     if (!m) throw notFound(`接口不存在：${method} ${path}`)
+    // 带了 X-Mode: sim 但副本不存在：除了查询、创建副本的接口，一律拒绝
+    if (sim && !sandbox && !path.startsWith('/api/sandbox')) throw sandboxMissing()
+    db = sim && sandbox ? sandbox.db : realDb
+    NOW = timeFor(sim)
     const user = userOf(currentUserId)
     if (!m.route.public && !user) throw new HttpError(401, '请先登录')
     if (m.route.admin && user.role !== '管理员') throw new HttpError(403, '只有管理员可以进行此操作')
+    const data = m.route.handler({ params: m.params, query: query || {}, body: body || {}, user, sim })
+    status = method === 'POST' && data && !path.startsWith('/api/auth/') ? 201 : 200
     // 复制一份，避免页面拿到的对象和“数据库”里的是同一个
-    const data = m.route.handler({ params: m.params, query: query || {}, body: body || {}, user })
-    const status = method === 'POST' && data && !path.startsWith('/api/auth/') ? 201 : 200
-    return { status, payload: { data: data == null ? null : JSON.parse(JSON.stringify(data)) } }
+    payload = { data: data == null ? null : JSON.parse(JSON.stringify(data)) }
   } catch (e) {
-    if (e instanceof HttpError) return { status: e.status, payload: { error: e.message } }
-    console.error('[mock] 占位实现出错', e)
-    return { status: 500, payload: { error: '服务器内部错误' } }
+    if (e instanceof HttpError) {
+      status = e.status
+      payload = e.code ? { error: e.message, code: e.code } : { error: e.message }
+    } else {
+      console.error('[mock] 占位实现出错', e)
+      status = 500
+      payload = { error: '服务器内部错误' }
+    }
   }
+  // 每个响应都带上该模式下的当前时间（处理完再算，拨时间、丢弃副本之后立刻生效）
+  return { status, headers: { 'X-Now': iso(timeFor(sim)) }, payload }
 }

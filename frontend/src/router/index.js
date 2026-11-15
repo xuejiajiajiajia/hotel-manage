@@ -1,6 +1,8 @@
 import { createRouter, createWebHashHistory } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from '../stores/auth'
+import { getClock } from '../api/clock'
+import { clock } from '../clock'
 
 // meta.admin 为 true 的页面只有管理员能进；meta.menu 决定是否出现在左侧菜单里
 export const pages = [
@@ -26,6 +28,8 @@ const router = createRouter({
 
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
+  // 页面刚打开时先向后端要一次时间：之后各页面的“今天”和表单默认日期都靠它
+  if (!clock.now) await getClock().catch(() => {})
   if (!auth.loaded) await auth.restore()
   if (to.meta.public) return auth.user && to.name === 'login' ? { name: 'dashboard' } : true
   if (!auth.user) return { name: 'login', query: to.fullPath === '/' ? {} : { redirect: to.fullPath } }

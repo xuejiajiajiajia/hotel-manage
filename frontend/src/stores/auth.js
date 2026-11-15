@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import * as authApi from '../api/auth'
+import { setMode } from '../clock'
 
 /** 当前登录的操作员。菜单和路由守卫都看这里的 role。 */
 export const useAuthStore = defineStore('auth', {
@@ -27,6 +28,7 @@ export const useAuthStore = defineStore('auth', {
     async logout() {
       await authApi.logout().catch(() => {})
       this.user = null
+      setMode('normal') // 退出登录同时退出推演，下次登录从正常模式开始
     },
   },
 })

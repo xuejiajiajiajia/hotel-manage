@@ -6,7 +6,7 @@ import {
   addCharge, addDeposit, changeExpectLeave, checkOut, getStay, previewBill, removeCharge,
 } from '../api/stays'
 import { attempt, confirm } from '../utils/feedback'
-import { today } from '../utils/date'
+import { isBeforeToday, today } from '../utils/date'
 import { MEMBER_TYPE, STAY_STATUS_TYPE, yuan } from '../utils/format'
 import BillCard from '../components/BillCard.vue'
 
@@ -49,7 +49,6 @@ async function undoCharge(row) {
 const showLeave = ref(false)
 const newLeave = ref('')
 const savingLeave = ref(false)
-const beforeToday = (date) => date < new Date(new Date().setHours(0, 0, 0, 0))
 function openLeave() {
   newLeave.value = stay.value.expect_leave
   showLeave.value = true
@@ -176,7 +175,7 @@ async function submitCheckout() {
       <el-form label-width="96px">
         <el-form-item label="原离店日">{{ stay?.expect_leave }}</el-form-item>
         <el-form-item label="新离店日">
-          <el-date-picker v-model="newLeave" value-format="YYYY-MM-DD" :disabled-date="beforeToday" :clearable="false" />
+          <el-date-picker v-model="newLeave" value-format="YYYY-MM-DD" :disabled-date="isBeforeToday" :clearable="false" />
         </el-form-item>
       </el-form>
       <div class="hint">续住只检查新增的那几晚：如果这个房型已被预订订满，会被拒绝并提示是哪一晚不够。提前离店不受限制。</div>

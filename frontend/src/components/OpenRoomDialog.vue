@@ -4,7 +4,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { listRooms } from '../api/rooms'
 import { openRoom } from '../api/stays'
 import { attempt } from '../utils/feedback'
-import { addDays, diffDays, today } from '../utils/date'
+import { addDays, diffDays, isTodayOrBefore, today } from '../utils/date'
 import { yuan } from '../utils/format'
 import GuestPicker from './GuestPicker.vue'
 
@@ -30,7 +30,6 @@ watch(
 
 const room = computed(() => vacantRooms.value.find((r) => r.room_no === form.room_no))
 const nights = computed(() => (form.expect_leave ? Math.max(diffDays(today(), form.expect_leave), 0) : 0))
-const notPast = (date) => date < new Date(new Date().setHours(23, 59, 59, 0))
 
 async function submit() {
   saving.value = true
@@ -64,7 +63,7 @@ async function submit() {
         </el-select>
       </el-form-item>
       <el-form-item label="预计离店日" required>
-        <el-date-picker v-model="form.expect_leave" value-format="YYYY-MM-DD" :disabled-date="notPast" :clearable="false" />
+        <el-date-picker v-model="form.expect_leave" value-format="YYYY-MM-DD" :disabled-date="isTodayOrBefore" :clearable="false" />
         <span class="muted" style="margin-left: 12px">共 {{ nights }} 晚</span>
       </el-form-item>
       <el-form-item label="押金" required>

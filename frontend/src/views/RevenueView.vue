@@ -5,7 +5,7 @@ import * as echarts from 'echarts/core'
 import { BarChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
-import { getRevenue } from '../api/reports'
+import { getInHouseEstimate, getRevenue } from '../api/reports'
 import { attempt } from '../utils/feedback'
 import { addDays, today } from '../utils/date'
 import { yuan } from '../utils/format'
@@ -14,6 +14,7 @@ echarts.use([BarChart, GridComponent, LegendComponent, TooltipComponent, CanvasR
 
 const range = ref([addDays(today(), -13), today()])
 const report = ref(null)
+const estimate = ref(null) // 在住客人的预计收入，与日期范围无关
 const loading = ref(false)
 const chartEl = ref(null)
 let chart = null
@@ -21,10 +22,10 @@ let chart = null
 async function load() {
   if (!range.value) return
   loading.value = true
-  const { ok, data } = await attempt(() => getRevenue(range.value[0], range.value[1]))
+  const { ok, data } = await attempt(() => Promise.all([getRevenue(range.value[0], range.value[1]), getInHouseEstimate()]))
   loading.value = false
   if (!ok) return
-  report.value = data
+  ;[report.value, estimate.value] = data
   await nextTick()
   draw()
 }
@@ -92,6 +93,18 @@ function quick(days) {
       </div>
     </div>
 
+    <div v-if="estimate" class="panel estimate">
+      <div>
+        <p class="panel-title" style="margin-bottom: 4px">在住客人的预计收入</p>
+        <div class="hint">{{ estimate.stay_count }} 张在住的入住单，按“如果现在退房”估算。还没结账，不计入上面的营收。</div>
+      </div>
+      <div class="estimate-nums num">
+        <span>房费 {{ yuan(estimate.room_fee) }}</span>
+        <span>消费 {{ yuan(estimate.charges) }}</span>
+        <b>合计 {{ yuan(estimate.total) }}</b>
+      </div>
+    </div>
+
     <div class="panel">
       <p class="panel-title">每日营收</p>
       <div ref="chartEl" style="height: 300px" />
@@ -116,4 +129,7 @@ function quick(days) {
 .card { background: #f7f9fc; border-radius: 6px; padding: 14px 18px; }
 .card .label { font-size: 13px; color: #606266; }
 .card .value { font-size: 22px; font-weight: 600; margin-top: 4px; }
+.estimate { display: flex; align-items: center; justify-content: space-between; border-left: 4px solid #c0c4cc; }
+.estimate-nums { display: flex; gap: 24px; color: #606266; }
+.estimate-nums b { color: #303133; }
 </style>

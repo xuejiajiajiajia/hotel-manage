@@ -6,7 +6,7 @@ import { listRooms } from '../api/rooms'
 import { listGuests } from '../api/guests'
 import { checkInReservation } from '../api/reservations'
 import { attempt } from '../utils/feedback'
-import { today } from '../utils/date'
+import { isTodayOrBefore, today } from '../utils/date'
 import { yuan } from '../utils/format'
 
 const props = defineProps({
@@ -43,7 +43,6 @@ watch(
 const limit = computed(() => props.reservation?.room_count ?? 0)
 const released = computed(() => limit.value - selected.value.length)
 const overLimit = computed(() => selected.value.length > limit.value)
-const afterToday = (date) => date < new Date(new Date().setHours(23, 59, 59, 0))
 
 function toggle(roomNo, checked) {
   selected.value = checked ? [...selected.value, roomNo] : selected.value.filter((n) => n !== roomNo)
@@ -129,7 +128,7 @@ async function submit() {
           <el-date-picker
             v-model="form.expect_leave"
             value-format="YYYY-MM-DD"
-            :disabled-date="afterToday"
+            :disabled-date="isTodayOrBefore"
             :clearable="false"
             style="width: 160px"
           />
