@@ -3,17 +3,14 @@
 from datetime import timedelta
 from decimal import Decimal
 
-import pymysql
 import pytest
 
 from application.clock import FrozenClock
 from application.errors import SandboxNotFound
-from domain.errors import ValidationError
-from domain.reservation import Reservation
-from domain.stay import Charge, Stay
-from domain.values import StayPeriod
+from domain.errors import InUse, InvalidState, RoomNotAvailable, ValidationError
 from infrastructure.clock import SandboxClock
 from infrastructure.db import connect
+from infrastructure.mysql import MySQLReservationRepository, MySQLStayRepository
 
 TABLES = ["charge", "check_in", "guest", "reservation", "room", "room_type", "sys_user"]
 
@@ -27,23 +24,7 @@ def names(db, sql):
 
 
 def load_stay(db, stay_id):
-    """把入住单和它的消费读成领域对象。仓储还没写，测试里先手动拼。"""
-    row = db.query_one("SELECT * FROM check_in WHERE checkin_id = %s", (stay_id,))
-    charges = db.query("SELECT * FROM charge WHERE checkin_id = %s", (stay_id,))
-    return Stay(
-        guest_id=row["guest_id"],
-        room_no=row["room_no"],
-        operator_id=row["user_id"],
-        checkin_time=row["checkin_time"],
-        expect_leave=row["expect_leave"],
-        room_price=row["room_price"],
-        deposit=row["deposit"],
-        res_id=row["res_id"],
-        actual_leave=row["actual_leave"],
-        status=row["ci_status"],
-        charges=[Charge(c["item_name"], c["amount"], c["charge_time"], c["charge_id"]) for c in charges],
-        stay_id=stay_id,
-    )
+    return MySQLStayRepository(db).get(stay_id)
 
 
 # ---- 生命周期 ----
@@ -125,16 +106,16 @@ def test_views_in_the_copy_read_the_copy(db, sim):
 
 
 def test_constraints_work_in_the_copy(sim):
-    with pytest.raises(pymysql.MySQLError):  # CHECK
+    with pytest.raises(ValidationError):  # CHECK
         sim.execute("UPDATE room SET room_status = '随便写' WHERE room_no = '301'")
-    with pytest.raises(pymysql.MySQLError):  # 外键
+    with pytest.raises(InUse):  # 外键
         sim.execute("DELETE FROM room_type WHERE type_id = 1")
-    with pytest.raises(pymysql.MySQLError) as info:  # 触发器：302 已有在住客人
+    with pytest.raises(RoomNotAvailable) as info:  # 触发器：302 已有在住客人
         sim.execute(
             "INSERT INTO check_in (guest_id, room_no, user_id, checkin_time, expect_leave, room_price) "
             "VALUES (2, '302', 2, '2030-01-01 12:00:00', '2030-01-03', 288)"
         )
-    assert "不能重复开房" in info.value.args[1]
+    assert "不能重复开房" in info.value.message
 
 
 def test_auto_increment_continues_in_the_copy(db, sim):
@@ -217,9 +198,9 @@ def test_time_only_moves_forward(sandbox, delta):
 
 
 def test_database_itself_refuses_a_negative_offset(sim):
-    with pytest.raises(pymysql.MySQLError):
+    with pytest.raises(ValidationError):
         sim.execute("UPDATE sim_clock SET offset_seconds = -1")
-    with pytest.raises(pymysql.MySQLError):  # 这张表只能有一行
+    with pytest.raises(ValidationError):  # 这张表只能有一行
         sim.execute("INSERT INTO sim_clock (id, offset_seconds, created_at) VALUES (2, 0, '2030-01-01')")
 
 
@@ -239,13 +220,7 @@ def test_a_stay_becomes_overdue_as_time_advances(sim, sandbox, real_clock):
 
 
 def test_a_reservation_can_be_marked_no_show_only_after_its_arrival_day(sim, sandbox, real_clock):
-    row = sim.query_one("SELECT * FROM reservation WHERE res_id = 2")  # 2 号预订：后天到店
-    reservation = Reservation(
-        row["guest_id"], row["type_id"], StayPeriod(row["arrive_date"], row["leave_date"]),
-        row["room_count"], row["res_status"], row["opened_count"], row["res_id"],
-    )
-    from domain.errors import InvalidState
-
+    reservation = MySQLReservationRepository(sim).get(2)  # 2 号预订：后天到店
     with pytest.raises(InvalidState):
         reservation.mark_no_show(FrozenClock(SandboxClock(sim, real_clock)).today())
 
