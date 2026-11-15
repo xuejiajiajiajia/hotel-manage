@@ -1,6 +1,8 @@
 # 项目文件说明
 
-一句话概括：**`sql/` 是数据库的定义，`tools/` 是把它跑起来的工具，`app/` 是将来连接数据库的应用。**
+一句话概括：**`sql/` 是数据库的定义，`tools/` 是把它跑起来的工具，`app/` 是后端应用。**
+
+后端怎么分层见 [architecture.md](architecture.md)，领域层里的业务对象和规则见 [domain.md](domain.md)。
 
 ## 文件清单
 
@@ -12,6 +14,10 @@
 | `docs/files.md` | 本文件 | 人 | ✅ |
 | `.env` | 本机真实的连接串，含密码 | `app/config.py` | ❌ |
 | `app/config.py` | 读 `.env` 或默认值，解析出 pymysql 参数 | 初始化工具、应用 | ✅ |
+| `app/domain/` | 领域层：业务对象、业务规则、仓储接口，只用标准库 | 应用层、基础设施层（待写） | ✅ |
+| `tests/domain/` | 领域层单元测试，`uv run pytest` 运行 | 人 | ✅ |
+| `docs/architecture.md` | 系统架构说明 | 人 | ✅ |
+| `docs/domain.md` | 领域模型说明 | 人 | ✅ |
 | `sql/initial.sql` | 建库 + 7 表 + 3 视图 + 存储过程 + 触发器 | 初始化工具、DBeaver | ✅ |
 | `sql/default_data.sql` | 默认数据：房型、客房、操作员 | 初始化工具、DBeaver | ✅ |
 | `sql/demo_data.sql` | 演练数据：客人、预订、入住单、消费 | 初始化工具、DBeaver | ✅ |

@@ -2,26 +2,33 @@
 
 数据库原理与方法课程设计（2024 级计算科学，2026—2027 学年第 1 学期）。
 
-- 技术栈：MySQL 8.0 + Flask + PyMySQL
+- 架构：B/S。浏览器 → Flask 接口 → MySQL，后端按依赖倒置分层
+- 技术栈：MySQL 8 + Flask + PyMySQL
 - 数据库：`hotel_manage`（独立库，不与其它课程设计共用）
 - 规模：7 张表、3 个视图、1 个存储过程、1 个触发器
-- 进度：**数据库层已完成，应用层待开发**
+- 进度：**数据库和领域层已完成**；基础设施层、应用层、API、前端待开发
 
 ## 目录结构
 
 ```
-database_project/
-├── app/                  Flask 应用（当前只有配置模块）
-│   └── config.py         数据库连接配置，读 .env 或默认值
+hotel-manage/
+├── app/                  后端，Python 的导入根目录
+│   ├── config.py         数据库连接配置，读 .env 或默认值
+│   └── domain/           领域层：业务对象、业务规则、仓储接口
 ├── sql/
 │   ├── initial.sql       建库、表、视图、存储过程、触发器（不含数据）
 │   ├── default_data.sql  默认数据：房型、客房、操作员
 │   └── demo_data.sql     演练数据：客人、预订、入住、消费（可选）
 ├── tools/
 │   └── init_db.py        初始化工具：登录 MySQL 并按顺序执行 SQL
+├── tests/
+│   └── domain/           领域层单元测试，不需要数据库
 ├── docs/
-│   ├── .env.example      连接串模板
-│   └── files.md          每个文件的作用与调用关系
+│   ├── architecture.md   系统架构：分层、依赖方向、层间约定
+│   ├── domain.md         领域模型：对象、规则、状态流转
+│   ├── files.md          每个文件的作用与调用关系
+│   └── .env.example      连接串模板
+├── pyproject.toml        依赖声明
 ├── .gitignore
 └── README.md
 ```
@@ -71,7 +78,15 @@ python tools\init_db.py
 
 ### 3. 启动应用
 
-应用层尚未开发。完成后在 `app/` 目录运行 `python app.py`，访问 <http://127.0.0.1:5000>。
+接口和前端尚未开发。完成后在 `app/` 目录运行 `python app.py`，访问 <http://127.0.0.1:5000>。
+
+### 4. 运行测试
+
+```bat
+uv run pytest
+```
+
+目前是领域层的 95 个单元测试，不需要数据库，不到一秒跑完。
 
 ## 数据库对象
 
@@ -94,6 +109,8 @@ python tools\init_db.py
 
 ## 文档
 
+- [系统架构](docs/architecture.md)：分层、依赖方向、一次请求的完整过程、层间约定
+- [领域模型](docs/domain.md)：业务对象、规则、状态流转图
 - [文件说明](docs/files.md)：每个文件的职责、调用关系、常见修改位置
 - PowerDesigner 概念模型：`.local/宾馆客房管理系统.cdm`（本地资料，未纳入仓库）
 
