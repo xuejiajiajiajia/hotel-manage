@@ -132,7 +132,7 @@ def test_room_missing_and_conflicts(tx):
         repo.add(Room("307", 3, 999))
     assert info.value.message == "房型不存在"
     with pytest.raises(InUse) as info:
-        repo.remove("303")  # 303 有过入住记录，虽然已经退房
+        repo.remove("503")  # 503 有过入住记录，虽然已经退房
     assert info.value.message == "这间房有入住记录，不能删除"
 
     repo.remove("301")  # 从没住过人的可以删
@@ -323,13 +323,13 @@ def test_stay_get_checked_out_and_missing(tx):
 def test_stay_find_in_house_by_room(tx):
     repo = MySQLStayRepository(tx)
     assert repo.find_in_house_by_room("302").stay_id == 1
-    assert repo.find_in_house_by_room("303") is None  # 5 号单已退房
+    assert repo.find_in_house_by_room("503") is None  # 5 号单已退房
     assert repo.find_in_house_by_room("301") is None  # 没住过人
 
 
 def test_stay_list_in_house_by_type(tx):
     repo = MySQLStayRepository(tx)
-    standard = repo.list_in_house_by_type(1)  # 标准间：302 在住，303 已退房
+    standard = repo.list_in_house_by_type(1)  # 标准间：只有 302 在住
     assert [s.stay_id for s in standard] == [1]
     assert len(standard[0].charges) == 2  # 明细也带上了
     assert [s.stay_id for s in repo.list_in_house_by_type(2)] == [3]

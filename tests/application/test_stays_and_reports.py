@@ -34,7 +34,7 @@ def test_walk_in_cannot_take_reserved_rooms(app):
 
 
 def test_walk_in_needs_a_vacant_room(app):
-    for room_no in ("302", "303", "305"):  # 住着人、待清扫、维修
+    for room_no in ("302", "503", "305"):  # 住着人、待清扫、维修
         with pytest.raises(RoomNotAvailable):
             app.stays.open_room(7, room_no, 2, days(1))
 
@@ -193,17 +193,17 @@ def test_revenue_report(app):
     report = app.reports.revenue(days(-7), TODAY)
     summary = report.summary
     assert (summary.stay_count, summary.nights, summary.room_fee, summary.charges, summary.total) == (
-        1, 2, Decimal("576.00"), Decimal("145.00"), Decimal("721.00"),
+        1, 2, Decimal("716.00"), Decimal("145.00"), Decimal("861.00"),
     )
 
     assert [d.day for d in report.by_day] == [days(n) for n in range(-7, 1)]  # 每一天都有
     yesterday = next(d for d in report.by_day if d.day == days(-1))
-    assert (yesterday.room_fee, yesterday.charges, yesterday.total) == (Decimal("576.00"), Decimal("145.00"), Decimal("721.00"))
+    assert (yesterday.room_fee, yesterday.charges, yesterday.total) == (Decimal("716.00"), Decimal("145.00"), Decimal("861.00"))
     assert all(d.total == 0 for d in report.by_day if d.day != days(-1))
 
     assert [(t.type_name, t.stay_count, t.nights, t.total) for t in report.by_type] == [
-        ("标准间", 1, 2, Decimal("721.00")),
-        ("大床房", 0, 0, Decimal("0.00")),
+        ("标准间", 0, 0, Decimal("0.00")),
+        ("大床房", 1, 2, Decimal("861.00")),
         ("双床房", 0, 0, Decimal("0.00")),
         ("豪华套房", 0, 0, Decimal("0.00")),
     ]
@@ -216,7 +216,7 @@ def test_revenue_grows_after_check_out_and_the_three_views_agree(app):
     report = app.reports.revenue(days(-1), TODAY)
 
     assert report.summary.stay_count == 3
-    assert report.summary.total == Decimal("721.00") + Decimal("416.00") + Decimal("1677.00")
+    assert report.summary.total == Decimal("861.00") + Decimal("416.00") + Decimal("1677.00")
     # 合计、按天、按房型，三种算法加起来是同一个数
     assert sum(d.total for d in report.by_day) == report.summary.total
     assert sum(t.total for t in report.by_type) == report.summary.total

@@ -65,20 +65,20 @@ def test_recreating_starts_over_from_the_real_data(api, sandbox):
     api.login()
     data(api.post("/api/sandbox"), 201)
     data(api.post("/api/sandbox/advance", {"seconds": 3600}))
-    data(api.post("/api/rooms/303/clean", mode="sim"))
+    data(api.post("/api/rooms/503/clean", mode="sim"))
 
     assert data(api.post("/api/sandbox"), 201)["offset_seconds"] == 0
     rooms = {r["room_no"]: r["room_status"] for r in data(api.get("/api/rooms", mode="sim"))}
-    assert rooms["303"] == "待清扫"
+    assert rooms["503"] == "待清扫"
 
 
 def test_what_happens_in_the_sandbox_stays_there(admin):
-    data(admin.post("/api/rooms/303/clean"))
+    data(admin.post("/api/rooms/503/clean"))
     data(admin.post("/api/guests", {"guest_name": "只在推演里", "gender": "男", "phone": "13600000000"}), 201)
 
     in_sim = {r["room_no"]: r["room_status"] for r in data(admin.get("/api/rooms"))}
     in_real = {r["room_no"]: r["room_status"] for r in data(admin.get("/api/rooms", mode=None))}
-    assert (in_sim["303"], in_real["303"]) == ("空闲", "待清扫")
+    assert (in_sim["503"], in_real["503"]) == ("空闲", "待清扫")
     assert len(data(admin.get("/api/guests", mode=None))) == 8
 
 
@@ -91,7 +91,6 @@ def test_time_travel_changes_the_bill(admin):
     assert data(admin.get("/api/stays/1/bill", mode=None)) == before  # 真实库的账单没变
 
     # 推演里的入住时间用的是推演时间
-    data(admin.post("/api/rooms/303/clean"))
     data(admin.post("/api/reservations/1/cancel"))
     response = admin.post("/api/stays", {"guest_id": 7, "room_no": "303", "expect_leave": days(4)})
     stay = data(admin.get(f"/api/stays/{data(response, 201)['stay_id']}"))

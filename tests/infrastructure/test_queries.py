@@ -71,7 +71,7 @@ def test_room_carries_type_and_status(tx):
     assert (broken.floor_no, broken.type_id, broken.type_name, broken.price, broken.status, broken.note) == (
         3, 3, "双床房", Decimal("328.00"), RoomStatus.MAINTENANCE, "空调故障，报修中",
     )
-    assert rooms["303"].status is RoomStatus.DIRTY
+    assert rooms["503"].status is RoomStatus.DIRTY
     assert rooms["301"].status is RoomStatus.VACANT
 
 
@@ -81,8 +81,8 @@ def test_only_occupied_rooms_carry_the_guest(tx):
     assert (occupied.status, occupied.stay_id, occupied.guest_name, occupied.expect_leave) == (
         RoomStatus.OCCUPIED, 1, "张三", days(1),
     )
-    # 303 住过人但已退房：不带出那位已经离开的客人
-    for room_no in ("301", "303", "305"):
+    # 503 住过人但已退房：不带出那位已经离开的客人
+    for room_no in ("301", "503", "305"):
         assert (rooms[room_no].stay_id, rooms[room_no].guest_name, rooms[room_no].expect_leave) == (None, None, None)
     assert sorted(r.room_no for r in rooms.values() if r.stay_id) == ["302", "304", "501", "802"]
 
@@ -249,8 +249,8 @@ def test_revenue_of_a_checked_out_stay(tx):
     items = MySQLReportQueries(tx).revenue(days(-7), TODAY)
     assert len(items) == 1
     assert dataclasses.astuple(items[0]) == (
-        5, "303", "王五", 1, "标准间", at(-3, 15, 0), at(-1, 11, 30),
-        Decimal("288.00"), 2, Decimal("576.00"), Decimal("145.00"), Decimal("721.00"),
+        5, "503", "王五", 2, "大床房", at(-3, 15, 0), at(-1, 11, 30),
+        Decimal("358.00"), 2, Decimal("716.00"), Decimal("145.00"), Decimal("861.00"),
     )
 
 

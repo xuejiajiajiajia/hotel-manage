@@ -21,7 +21,7 @@ UPDATE room SET room_status = '已入住'
  WHERE room_no IN ('302', '304', '501', '802');
 
 UPDATE room SET room_status = '待清扫', note = '客人昨天退房'
- WHERE room_no = '303';
+ WHERE room_no = '503';
 
 
 -- 1. 客人（8 位，最后一位没有身份证，演示 UNIQUE 允许多个 NULL）
@@ -37,7 +37,7 @@ INSERT INTO guest (guest_id, id_card, guest_name, gender, phone, member_level) V
 
 
 -- 2. 预订（4 条）
---    1 号：今天到店、订 2 间标准间，可以直接演示办理入住
+--    1 号：今天到店、订 2 间标准间，301 和 303 都空着，可以直接演示一次开两间
 --    2 号：后天到店    3 号：九天后到店    4 号：已取消的历史预订
 INSERT INTO reservation (res_id, guest_id, type_id, arrive_date, leave_date, room_count, res_status) VALUES
 (1, 3, 1, @today,                   @today + INTERVAL 2 DAY,  2, '已预订'),
@@ -56,8 +56,8 @@ INSERT INTO check_in (checkin_id, guest_id, room_no, user_id, checkin_time, expe
 (2, 2, '304', 2, TIMESTAMP(@today - INTERVAL 1 DAY, '09:10:00'), @today,                  NULL, 300.00,  '在住', 328.00),
 (3, 5, '501', 3, TIMESTAMP(@today - INTERVAL 4 DAY, '18:00:00'), @today - INTERVAL 1 DAY, NULL, 800.00,  '在住', 358.00),
 (4, 8, '802', 3, TIMESTAMP(@today - INTERVAL 3 DAY, '20:30:00'), @today + INTERVAL 4 DAY, NULL, 1000.00, '在住', 688.00),
-(5, 3, '303', 2, TIMESTAMP(@today - INTERVAL 3 DAY, '15:00:00'), @today - INTERVAL 1 DAY,
-                 TIMESTAMP(@today - INTERVAL 1 DAY, '11:30:00'),                                400.00,  '已退房', 288.00);
+(5, 3, '503', 2, TIMESTAMP(@today - INTERVAL 3 DAY, '15:00:00'), @today - INTERVAL 1 DAY,
+                 TIMESTAMP(@today - INTERVAL 1 DAY, '11:30:00'),                                400.00,  '已退房', 358.00);
 
 
 -- 4. 消费明细（8 笔），时间都在各自入住单的入住之后

@@ -92,7 +92,7 @@ def test_delete_room(app):
     with pytest.raises(InvalidState):
         app.rooms.delete("302")  # 有客人在住
     with pytest.raises(InUse):
-        app.rooms.delete("303")  # 已退房，但有过入住记录
+        app.rooms.delete("503")  # 已退房，但有过入住记录
     with pytest.raises(NotFound):
         app.rooms.delete("999")
 
@@ -100,10 +100,10 @@ def test_delete_room(app):
 # ---- 房态 ----
 
 def test_mark_clean(app):
-    app.rooms.mark_clean("303")
-    assert room(app, "303").status is RoomStatus.VACANT
+    app.rooms.mark_clean("503")
+    assert room(app, "503").status is RoomStatus.VACANT
     with pytest.raises(InvalidState):
-        app.rooms.mark_clean("303")  # 已经是空闲了
+        app.rooms.mark_clean("503")  # 已经是空闲了
     with pytest.raises(InvalidState):
         app.rooms.mark_clean("302")  # 住着人
 
@@ -122,7 +122,7 @@ def test_maintenance_cycle(app):
 def test_maintenance_rules(app):
     with pytest.raises(InvalidState):
         app.rooms.start_maintenance("302")  # 有客人在住，不能直接停用
-    app.rooms.start_maintenance("303")  # 待清扫的可以直接报修
+    app.rooms.start_maintenance("503")  # 待清扫的可以直接报修
     with pytest.raises(InvalidState):
         app.rooms.finish_maintenance("301")  # 本来就没在维修
     with pytest.raises(NotFound):
