@@ -2,7 +2,7 @@
 
 宾馆客房管理系统采用 **B/S 架构**：用户用浏览器操作，浏览器通过 HTTP 接口访问 Flask 后端，后端访问 MySQL。本文说明后端内部怎么分层、各层之间怎么调用。
 
-领域层里具体有哪些对象和规则，见 [domain.md](domain.md)；数据库的表结构见 [database.md](database.md)。
+领域层里具体有哪些对象和规则，见 [domain.md](domain.md)；数据库的表结构见 [database.md](database.md)；前后端之间的接口协议见 [api.md](api.md)。
 
 ## 当前进度
 
@@ -12,10 +12,8 @@
 | 领域层 | `app/domain/` | 已完成，141 个单元测试 |
 | 基础设施层 | `app/infrastructure/` | 已完成：连接与事务、数据库报错到业务异常的翻译、六个仓储和只读查询的 MySQL 实现、时钟、推演、密码哈希，均有集成测试 |
 | 应用层 | `app/application/` | 已完成：用例、时钟接口、查询接口；由 `app/container.py` 组装。有集成测试 |
-| API 层 | `app/api/` | 未开始 |
-| 前端 | `frontend/` | 未开始 |
-
-下文中未开始的部分描述的是设计，代码示例是示意。
+| API 层 | `app/api/`、`app/app.py` | 已完成：11 个蓝图、统一的错误处理、session 登录、序列化、`X-Now`，71 个接口测试。协议见 [api.md](api.md) |
+| 前端 | `frontend/` | 在分支 `claude/frontend-ui-ce795c` 上，尚未合并 |
 
 ## 分层与依赖方向
 
@@ -63,7 +61,13 @@ app/
 ├── app.py              入口：创建 Flask 应用、注册蓝图
 ├── config.py           数据库连接配置
 ├── container.py        组装：把 MySQL 实现注入用例，并统一发放数据库连接（已实现）
-├── api/                API 层：每个模块一个蓝图，外加序列化和统一错误处理
+├── api/                API 层（已实现）
+│   ├── __init__.py     注册蓝图、错误处理和每个请求前后的钩子（写 X-Now、关连接）
+│   ├── context.py      一次请求的公共部分：模式、Container、当前操作员、两个权限装饰器
+│   ├── parsing.py      把请求里的 JSON 和查询参数转成 int / str / date / Decimal
+│   ├── serializers.py  把用例返回的对象转成 JSON；字段名和格式只在这里决定
+│   ├── errors.py       业务异常到状态码和错误体的统一翻译
+│   └── auth.py 等       每个模块一个蓝图：登录、时钟、推演、房型、客房、客人、操作员、可用性、预订、入住单、报表
 ├── application/        应用层（已实现）
 │   ├── clock.py        时钟接口
 │   ├── queries.py      只读查询的接口和返回的数据结构
@@ -82,7 +86,8 @@ tests/
 ├── conftest.py         需要数据库的测试共用的夹具：独立的测试库、自动回滚的事务
 ├── domain/             领域层单元测试，不需要数据库
 ├── infrastructure/     基础设施层集成测试，对着真实 MySQL 的独立测试库
-└── application/        用例的集成测试，经由 container 使用真实的仓储
+├── application/        用例的集成测试，经由 container 使用真实的仓储
+└── api/                接口测试，用 Flask 的测试客户端；会改数据的都在推演库里做
 tools/
 ├── init_db.py          建库与初始化
 └── sandbox.py          推演库的命令行工具
@@ -140,7 +145,15 @@ sequenceDiagram
 | `AlreadyExists`、`InUse` | 唯一性冲突、被引用不能删 | 409 |
 | `InvalidState`、`RoomNotAvailable`、`NoAvailability` | 当前状态不允许、没有房 | 409 |
 
-未登录由 API 层直接返回 401，不经过领域层。
+未登录由 API 层直接返回 401，不经过领域层。完整的对应关系和错误体见 [api.md](api.md#状态码)。
+
+**API 层内部**
+
+- 每个请求：`before_request` 读 `X-Mode` 定下模式；第一次用到时 `open_container(mode)`；`after_request` 把这次请求的时间写进 `X-Now`；`teardown_request` 关闭连接。接口函数里不出现连接。
+- 登录状态用 Flask session，只存操作员编号；每个请求按编号重新查一次操作员。`login_required`、`admin_required` 两个装饰器是全系统唯一判断权限的地方。
+- 请求的解析（`parsing.py`）只管格式：缺字段、不是整数、不是日期。数值是否合理仍由领域层判断。小数直接读成 `Decimal`，不经过 `float`。
+- 序列化集中在 `serializers.py`。金额输出为 JSON 数字：整数值给整数，否则给最多两位小数，不带浮点误差。
+- 推演管理的四个接口是例外：它们管的是推演库本身，身份一律按真实库判断，`X-Now` 取操作完成之后的时间。
 
 **应用层 → 基础设施层**
 
@@ -272,7 +285,7 @@ CHECK、非空、超长这几类正常情况下不会出现，因为领域层在
 
 “进入”和“退出”推演不是接口，只是前端切换之后的请求带不带 `X-Mode` 头。
 
-上表的接口属于 API 层，尚未实现。目前可以用命令行完成同样的事：
+这四个接口的细节见 [api.md](api.md#对推演库本身的操作)。命令行也能完成同样的事：
 
 ```bat
 python tools\sandbox.py start

@@ -6,18 +6,20 @@
 - 技术栈：MySQL 8 + Flask + PyMySQL
 - 数据库：`hotel_manage`（独立库，不与其它课程设计共用）
 - 规模：7 张表、3 个视图、1 个存储过程、1 个触发器
-- 进度：**数据库、领域层、基础设施层、应用层已完成**；API 层未开始；前端界面在另一个分支上，尚未合并
+- 进度：**后端已完成**（数据库、领域层、基础设施层、应用层、API 层）；前端界面在另一个分支上，尚未合并
 
 ## 目录结构
 
 ```
 hotel-manage/
 ├── app/                  后端，Python 的导入根目录
+│   ├── app.py            入口：创建 Flask 应用，注册 API
 │   ├── config.py         数据库连接配置，读 .env 或默认值
 │   ├── container.py      组装各层，并统一发放数据库连接
 │   ├── domain/           领域层：业务对象、业务规则、仓储接口
 │   ├── application/      应用层：用例，以及时钟、查询、推演管理的接口
-│   └── infrastructure/   基础设施层：连接与事务、报错翻译、仓储、只读查询、时钟、推演、密码哈希
+│   ├── infrastructure/   基础设施层：连接与事务、报错翻译、仓储、只读查询、时钟、推演、密码哈希
+│   └── api/              API 层：Flask 蓝图、登录与权限、序列化、统一错误处理
 ├── sql/
 │   ├── initial.sql       建库、表、视图、存储过程、触发器（不含数据）
 │   ├── default_data.sql  默认数据：房型、客房、操作员
@@ -28,9 +30,11 @@ hotel-manage/
 ├── tests/
 │   ├── domain/           领域层单元测试，不需要数据库
 │   ├── infrastructure/   基础设施层集成测试，需要 MySQL
-│   └── application/      用例的集成测试，需要 MySQL
+│   ├── application/      用例的集成测试，需要 MySQL
+│   └── api/              接口测试，需要 MySQL
 ├── docs/
 │   ├── architecture.md   系统架构：分层、依赖方向、层间约定
+│   ├── api.md            接口协议：前后端之间唯一的依据
 │   ├── domain.md         领域模型：对象、规则、状态流转
 │   ├── database.md       数据库结构：表、字段、约束、视图、存储过程、触发器
 │   ├── files.md          每个文件的作用与调用关系
@@ -85,7 +89,13 @@ python tools\init_db.py
 
 ### 3. 启动应用
 
-接口和前端尚未开发。完成后在 `app/` 目录运行 `python app.py`，访问 <http://127.0.0.1:5000>。
+```bat
+uv run python app\app.py
+```
+
+后端在 <http://127.0.0.1:5000> 启动，只提供 `/api` 下的 JSON 接口，不渲染页面。打开 <http://127.0.0.1:5000/api/clock> 能看到当前时间就说明启动成功。接口协议见 [docs/api.md](docs/api.md)。
+
+前端在另一个分支上，开发时由它的开发服务器把 `/api` 转发到这个地址。
 
 ### 4. 运行测试
 
@@ -93,10 +103,10 @@ python tools\init_db.py
 uv run pytest
 ```
 
-共 404 个测试：
+共 475 个测试：
 
 - 领域层 141 个单元测试，不需要数据库，不到一秒跑完。
-- 基础设施层 172 个、应用层 91 个测试，其中多数对着 MySQL 跑，合计约一分钟。它们自己另建一个 `hotel_manage_test` 库，跑完删除，不碰开发用的库；连不上 MySQL 时自动跳过。
+- 基础设施层 172 个、应用层 91 个、API 层 71 个测试，其中多数对着 MySQL 跑，合计约一分半钟。它们自己另建一个 `hotel_manage_test` 库，跑完删除，不碰开发用的库；连不上 MySQL 时自动跳过。
 
 只跑领域层：`uv run pytest tests/domain`。
 
@@ -133,6 +143,7 @@ python tools\sandbox.py end            丢弃推演库
 ## 文档
 
 - [系统架构](docs/architecture.md)：分层、依赖方向、一次请求的完整过程、层间约定
+- [接口协议](docs/api.md)：每个接口的路径、权限、请求和返回，以及状态码、时间、金额的格式
 - [领域模型](docs/domain.md)：业务对象、规则、状态流转图
 - [数据库结构](docs/database.md)：E-R 图、每张表的字段与约束、视图、存储过程、触发器
 - [文件说明](docs/files.md)：每个文件的职责、调用关系、常见修改位置

@@ -35,6 +35,9 @@ _load_env()
 
 DATABASE_URL = os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL).strip()
 
+# 给登录用的 session cookie 签名。换机器部署时在 .env 里设置 SECRET_KEY 换掉默认值
+SECRET_KEY = os.environ.get("SECRET_KEY", "hotel-manage-dev-secret")
+
 
 def db_settings():
     """把 DATABASE_URL 解析成 pymysql.connect() 需要的参数。"""
