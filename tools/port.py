@@ -55,7 +55,8 @@ def listening_pids(ports: list[int]) -> dict[int, set[int]]:
 
 def _listening_windows(ports: list[int]) -> dict[int, set[int]]:
     found: dict[int, set[int]] = {port: set() for port in ports}
-    for line in _run(["netstat", "-ano", "-p", "TCP"], "mbcs").splitlines():
+    # 不加 -p TCP：那样只列 IPv4，而前端的开发服务器监听的是 IPv6 的 [::1]
+    for line in _run(["netstat", "-ano"], "mbcs").splitlines():
         parts = line.split()
         # 形如：TCP  [::1]:5173  [::]:0  LISTENING  26644
         if len(parts) != 5 or parts[0] != "TCP" or parts[3] != "LISTENING":
