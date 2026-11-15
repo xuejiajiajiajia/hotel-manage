@@ -4,8 +4,8 @@
 
     mysql+pymysql://root:383838@127.0.0.1:3306/hotel_manage?charset=utf8mb4
 
-换机器、换账号时，复制 .env.example 为 .env 覆盖，或设置环境变量
-DATABASE_URL。优先级：环境变量 > .env > 下面的默认值。
+换机器、换账号时，把 docs/.env.example 复制到项目根目录并改名 .env，
+或者直接设置环境变量 DATABASE_URL。优先级：环境变量 > .env > 默认值。
 """
 
 import os
