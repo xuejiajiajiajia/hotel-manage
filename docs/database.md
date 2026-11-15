@@ -401,7 +401,7 @@ SELECT @nights, @room_fee, @charges, @total, @deposit, @balance, @msg;
 
 ## 表与领域对象的对应
 
-数据库的命名和领域层（`app/domain/`）的命名不完全一样，对照如下。
+数据库的命名和领域层（`app/domain/`）的命名不完全一样，对照如下。两边的转换由 `app/infrastructure/mysql/` 里的仓储完成。
 
 | 表 | 领域对象 | 命名不同的字段 |
 |---|---|---|
