@@ -23,6 +23,10 @@
 | `sql/default_data.sql` | 默认数据：房型、客房、操作员 | 初始化工具、DBeaver | ✅ |
 | `sql/demo_data.sql` | 演练数据：客人、预订、入住单、消费 | 初始化工具、DBeaver | ✅ |
 | `tools/init_db.py` | 登录 MySQL，按顺序执行上面的 SQL，最后自检 | 人 | ✅ |
+| `tools/sandbox.py` | 推演库的命令行工具：创建、拨时间、查看、丢弃 | 人 | ✅ |
+| `app/application/` | 应用层。目前只有时钟接口 `clock.py` | 用例（待写）、基础设施层 | ✅ |
+| `app/infrastructure/` | 基础设施层。目前有连接与事务 `db.py`、时钟实现 `clock.py`、推演管理 `sandbox.py` | 工具、用例（待写） | ✅ |
+| `tests/infrastructure/` | 基础设施层集成测试，对着 MySQL 里一个独立的测试库跑，连不上时自动跳过 | 人 | ✅ |
 | `pyproject.toml` | 项目元数据与依赖：Flask、PyMySQL、cryptography | uv / pip / IDE | ✅ |
 | `uv.lock` | 依赖的精确版本，`uv sync` 按它安装 | uv | ✅ |
 | `.vscode/` | VSCode 工作区设置、推荐扩展、运行配置 | VSCode | ✅ |
@@ -52,7 +56,7 @@ DEFAULT_DATABASE_URL = "mysql+pymysql://root:383838@127.0.0.1:3306/hotel_manage?
 - `DROP DATABASE IF EXISTS hotel_manage` + `CREATE DATABASE`
 - 7 张表：room_type、room、guest、sys_user、reservation、check_in、charge
 - 3 个视图：v_room_status、v_occupancy、v_revenue
-- 1 个存储过程：sp_checkout（退房结算，事务 + 回滚，各项金额用 OUT 参数分别返回）
+- 1 个存储过程：sp_checkout（退房结算，事务 + 回滚，退房时刻由调用者传入，各项金额用 OUT 参数分别返回）
 - 1 个触发器：trg_checkin_no_double（同一房间不能重复开房）
 
 > 注意：开头会删库，跑之前确认里面没有要保留的数据。
