@@ -1,6 +1,7 @@
 <script setup>
 // 推演模式下的顶部通栏：醒目地告诉操作员“这不是真实数据”，并提供拨时间、重建、丢弃、退出。
 import { onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { getSandbox } from '../api/clock'
 import { clock } from '../clock'
 import { advanceSim, discardSim, exitSim, recreateSim } from '../sim'
@@ -19,6 +20,9 @@ async function loadSandbox() {
 }
 onMounted(loadSandbox)
 watch(() => clock.epoch, loadSandbox)
+// 推演库是共享的，别人可能拨了时间：每次换页面时顺便刷新一次“已拨快多久”
+const route = useRoute()
+watch(() => route.fullPath, loadSandbox)
 
 async function advance(seconds, label) {
   busy.value = true

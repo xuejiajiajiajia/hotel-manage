@@ -24,7 +24,8 @@ watch(
 
 async function save() {
   saving.value = true
-  const data = { ...form }
+  // 没填证件号时传 null：空字符串会被后端当成一个证件号
+  const data = { ...form, id_card: form.id_card.trim() || null }
   const { ok, data: result } = props.guest
     ? await attempt(() => updateGuest(props.guest.guest_id, data), '客人资料已保存')
     : await attempt(() => createGuest(data), '客人档案已建立')

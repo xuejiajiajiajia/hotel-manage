@@ -32,10 +32,10 @@ function openRoom(row = null) {
   showRoom.value = true
 }
 async function saveRoom() {
-  const { room_no, ...rest } = roomForm
+  const { room_no, ...rest } = { ...roomForm, note: roomForm.note.trim() || null } // 可选字段没填时传 null
   const { ok } = editingRoom.value
     ? await attempt(() => updateRoom(room_no, rest), `房间 ${room_no} 已保存`)
-    : await attempt(() => createRoom({ ...roomForm }), `房间 ${room_no} 已添加`)
+    : await attempt(() => createRoom({ room_no, ...rest }), `房间 ${room_no} 已添加`)
   if (!ok) return
   showRoom.value = false
   load()
@@ -59,9 +59,10 @@ function openType(row = null) {
   showType.value = true
 }
 async function saveType() {
+  const data = { ...typeForm, description: typeForm.description.trim() || null }
   const { ok } = editingType.value
-    ? await attempt(() => updateRoomType(editingType.value.type_id, { ...typeForm }), '房型已保存')
-    : await attempt(() => createRoomType({ ...typeForm }), '房型已添加')
+    ? await attempt(() => updateRoomType(editingType.value.type_id, data), '房型已保存')
+    : await attempt(() => createRoomType(data), '房型已添加')
   if (!ok) return
   showType.value = false
   load()
