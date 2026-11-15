@@ -1,4 +1,7 @@
-"""仓储的 MySQL 实现：领域层 domain/repositories.py 里每个接口对应一个类。
+"""仓储和只读查询的 MySQL 实现。
+
+仓储：领域层 domain/repositories.py 里每个接口对应一个类，为“改数据”服务。
+查询：application/queries.py 里每个接口对应一个类（queries.py），为“看数据”服务。
 
 所有 SQL 都在这个包里，一律参数化。每个类只做两件事：把领域对象存成数据行，
 把数据行读成领域对象。业务判断不在这里。
@@ -14,6 +17,14 @@
 """
 
 from .guest_repo import MySQLGuestRepository
+from .queries import (
+    MySQLGuestQueries,
+    MySQLReportQueries,
+    MySQLReservationQueries,
+    MySQLRoomQueries,
+    MySQLStayQueries,
+    MySQLUserQueries,
+)
 from .reservation_repo import MySQLReservationRepository
 from .room_repo import MySQLRoomRepository
 from .room_type_repo import MySQLRoomTypeRepository
@@ -21,6 +32,12 @@ from .stay_repo import MySQLStayRepository
 from .user_repo import MySQLUserRepository
 
 __all__ = [
+    "MySQLGuestQueries",
+    "MySQLReportQueries",
+    "MySQLReservationQueries",
+    "MySQLRoomQueries",
+    "MySQLStayQueries",
+    "MySQLUserQueries",
     "MySQLGuestRepository",
     "MySQLReservationRepository",
     "MySQLRoomRepository",
