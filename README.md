@@ -33,7 +33,8 @@ hotel-manage/
 ├── tools/
 │   ├── init_db.py        初始化工具：登录 MySQL 并按顺序执行 SQL
 │   ├── sandbox.py        推演库工具：创建、拨时间、查看、丢弃
-│   └── start.py          一键启动：检查环境，同时启动后端和前端
+│   ├── start.py          一键启动：检查环境，同时启动后端和前端
+│   └── port.py           查出占用端口的进程，需要时结束它
 ├── tests/
 │   ├── domain/           领域层单元测试，不需要数据库
 │   ├── infrastructure/   基础设施层集成测试，需要 MySQL
@@ -105,10 +106,15 @@ uv run python tools\start.py
 
 启动前会检查后端依赖、MySQL 能否连接、数据库是否已初始化、演练数据是不是当天导入的、Node.js 和前端依赖、5000 和 5173 两个端口是否空闲。哪一项不对，会用一句话说明该运行什么命令；前端依赖没装时自动 `npm install`。它不会删库或重建数据库。
 
+提示“端口已经被占用”时，多半是上一次的后端或前端没关干净，用下表里的 `port.py` 查出来并结束它。
+
 | 命令 | 作用 |
 |---|---|
 | `uv run python tools\start.py --check` | 只检查环境，不启动，也不安装任何东西 |
 | `uv run python tools\start.py --no-browser` | 启动但不自动打开浏览器 |
+| `python tools\port.py` | 看 5000、5173 两个端口被谁占着（程序名、进程号、命令行） |
+| `python tools\port.py --kill` | 看完后确认一次，结束占用端口的进程；加 `-y` 不确认 |
+| `python tools\port.py 8080` | 查看其他端口，可以给多个 |
 
 > 演练数据的日期是相对导入那天的。隔了几天之后“今日抵店”“超期未退”这些状态会对不上，演示前用 `python tools\init_db.py --seed -y` 重新导入（会清空现有数据）。
 

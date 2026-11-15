@@ -204,8 +204,8 @@ def check_ports() -> None:
     busy = [str(port) for port in (BACKEND_PORT, FRONTEND_PORT) if port_in_use(port)]
     if busy:
         raise CheckFailed(
-            f"端口 {'、'.join(busy)} 已经被占用。多半是上一次启动的后端或前端还没关，"
-            "请先关掉那个窗口（或结束对应的 python / node 进程）再试"
+            f"端口 {'、'.join(busy)} 已经被占用。多半是上一次启动的后端或前端还没关。"
+            "看是谁占的：python tools\\port.py；确认后结束它：python tools\\port.py --kill"
         )
     ok(f"端口 {BACKEND_PORT}、{FRONTEND_PORT} 空闲")
 
