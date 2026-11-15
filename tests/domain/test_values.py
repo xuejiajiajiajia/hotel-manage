@@ -38,6 +38,14 @@ def test_periods_overlap_only_when_sharing_a_night():
     assert not base.overlaps(StayPeriod(date(2026, 11, 18), date(2026, 11, 20)))
 
 
+def test_period_covers_each_night_but_not_the_leave_day():
+    p = StayPeriod(date(2026, 11, 20), date(2026, 11, 22))
+    assert list(p.each_night()) == [date(2026, 11, 20), date(2026, 11, 21)]
+    assert p.covers(date(2026, 11, 20)) and p.covers(date(2026, 11, 21))
+    assert not p.covers(date(2026, 11, 19)) and not p.covers(date(2026, 11, 22))
+    assert len(list(p.each_night())) == p.nights
+
+
 def test_nights_between_uses_dates_with_minimum_of_one():
     checkin = datetime(2026, 11, 14, 23, 50)
     assert nights_between(checkin, datetime(2026, 11, 14, 23, 55)) == 1  # 当天退也算一晚

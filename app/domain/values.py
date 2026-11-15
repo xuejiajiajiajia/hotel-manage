@@ -5,8 +5,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from enum import Enum
 
@@ -79,6 +80,17 @@ class StayPeriod:
     @property
     def nights(self) -> int:
         return (self.leave - self.arrive).days
+
+    def covers(self, night: date) -> bool:
+        """night 这一晚在不在这段日期里。离店日当晚不算。"""
+        return self.arrive <= night < self.leave
+
+    def each_night(self) -> Iterator[date]:
+        """依次给出占用的每一晚（用当晚的日期表示）。"""
+        night = self.arrive
+        while night < self.leave:
+            yield night
+            night += timedelta(days=1)
 
     def overlaps(self, other: StayPeriod) -> bool:
         """两段日期有没有共同的晚上。首尾相接（一方离店日 = 另一方抵店日）不算重叠。"""

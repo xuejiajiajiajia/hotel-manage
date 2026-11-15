@@ -28,7 +28,7 @@ class FakeReservations:
         self.reservations = reservations
 
     def list_holding_by_type(self, type_id):
-        return [r for r in self.reservations if r.type_id == type_id and r.holds_rooms]
+        return [r for r in self.reservations if r.type_id == type_id and r.held_rooms > 0]
 
 
 class FakeStays:
@@ -86,6 +86,42 @@ def test_back_to_back_reservations_do_not_conflict():
     a = availability(reservations=[reservation(1, 20, 22, room_count=3)])
     assert a.remaining(STANDARD, period(22, 24), TODAY) == 3
     assert a.remaining(STANDARD, period(18, 20), TODAY) == 3
+
+
+def test_reservations_on_different_nights_can_share_a_room():
+    # 共 2 间：A 订 20 日一晚，B 订 22 日一晚。任何一晚都只被占 1 间，
+    # 所以 20 到 23 日还能再卖 1 间。把两张预订直接相加会错算成 0。
+    rooms = [Room("301", 3, 1), Room("302", 3, 1)]
+    a = availability(rooms, reservations=[reservation(1, 20, 21), reservation(2, 22, 23)])
+    assert a.remaining(STANDARD, period(20, 23), TODAY) == 1
+    a.ensure(STANDARD, period(20, 23), 1, TODAY)
+
+
+def test_remaining_is_limited_by_the_busiest_night():
+    # 3 间房。20 日被订 1 间，21 日被订 1+2=3 间，22 日被订 2 间
+    a = availability(reservations=[reservation(1, 20, 22), reservation(2, 21, 23, room_count=2)])
+    assert a.remaining(STANDARD, period(20, 21), TODAY) == 2
+    assert a.remaining(STANDARD, period(21, 22), TODAY) == 0
+    assert a.remaining(STANDARD, period(22, 23), TODAY) == 1
+    assert a.remaining(STANDARD, period(20, 23), TODAY) == 0  # 卡在 21 日那一晚
+
+
+def test_reservation_and_in_house_guest_on_different_nights_do_not_add_up():
+    # 301 住到 18 日离店；另有预订 19 日起 1 间。18 到 20 日每晚最多占 1 间
+    a = availability(stays=[stay("301", 15, 18)], reservations=[reservation(1, 19, 21)])
+    assert a.remaining(STANDARD, period(17, 20), TODAY) == 2
+
+
+def test_partially_opened_reservation_keeps_holding_the_rest():
+    # 订了 3 间，今天开出 1 间（住进 301），另外 2 间仍然留着
+    res = reservation(1, 16, 18, room_count=3)
+    res.register_room_opened(TODAY)
+    a = availability(reservations=[res], stays=[stay("301", 16, 18)])
+    assert res.held_rooms == 2
+    assert a.remaining(STANDARD, period(16, 18), TODAY) == 0  # 3 - 留 2 - 住 1
+
+    res.release_unopened_rooms()
+    assert a.remaining(STANDARD, period(16, 18), TODAY) == 2
 
 
 def test_cancelled_reservations_release_their_rooms():
