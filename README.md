@@ -21,7 +21,7 @@ database_project/
 │   └── init_db.py        初始化工具：登录 MySQL 并按顺序执行 SQL
 ├── docs/
 │   ├── .env.example      连接串模板
-│   └── 项目文件说明.md    每个文件的作用与调用关系
+│   └── files.md          每个文件的作用与调用关系
 ├── .gitignore
 └── README.md
 ```
@@ -81,7 +81,7 @@ python tools\init_db.py --seed
 
 ## 文档
 
-- [项目文件说明](docs/项目文件说明.md)：每个文件的职责、调用关系、常见修改位置
+- [文件说明](docs/files.md)：每个文件的职责、调用关系、常见修改位置
 - PowerDesigner 概念模型：`.local/宾馆客房管理系统.cdm`（本地资料，未纳入仓库）
 
 ## 环境

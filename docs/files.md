@@ -9,7 +9,7 @@
 | `README.md` | 项目总览、快速开始 | 人 | ✅ |
 | `.gitignore` | 忽略 IDE 配置、Python 缓存、本地密钥 | git | ✅ |
 | `docs/.env.example` | 数据库连接串模板 | 人（复制成 `.env`） | ✅ |
-| `docs/项目文件说明.md` | 本文件 | 人 | ✅ |
+| `docs/files.md` | 本文件 | 人 | ✅ |
 | `.env` | 本机真实的连接串，含密码 | `app/config.py` | ❌ |
 | `app/config.py` | 读 `.env` 或默认值，解析出 pymysql 参数 | 初始化工具、应用 | ✅ |
 | `sql/initial.sql` | 建库 + 7 表 + 3 视图 + 存储过程 + 触发器 | 初始化工具、DBeaver | ✅ |
