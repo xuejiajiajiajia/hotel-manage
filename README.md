@@ -14,15 +14,19 @@
 hotel-manage/
 ├── app/                  后端，Python 的导入根目录
 │   ├── config.py         数据库连接配置，读 .env 或默认值
-│   └── domain/           领域层：业务对象、业务规则、仓储接口
+│   ├── domain/           领域层：业务对象、业务规则、仓储接口
+│   ├── application/      应用层：目前有时钟接口
+│   └── infrastructure/   基础设施层：连接与事务、时钟、推演
 ├── sql/
 │   ├── initial.sql       建库、表、视图、存储过程、触发器（不含数据）
 │   ├── default_data.sql  默认数据：房型、客房、操作员
 │   └── demo_data.sql     演练数据：客人、预订、入住、消费（可选）
 ├── tools/
-│   └── init_db.py        初始化工具：登录 MySQL 并按顺序执行 SQL
+│   ├── init_db.py        初始化工具：登录 MySQL 并按顺序执行 SQL
+│   └── sandbox.py        推演库工具：创建、拨时间、查看、丢弃
 ├── tests/
-│   └── domain/           领域层单元测试，不需要数据库
+│   ├── domain/           领域层单元测试，不需要数据库
+│   └── infrastructure/   基础设施层集成测试，需要 MySQL
 ├── docs/
 │   ├── architecture.md   系统架构：分层、依赖方向、层间约定
 │   ├── domain.md         领域模型：对象、规则、状态流转
@@ -87,7 +91,23 @@ python tools\init_db.py
 uv run pytest
 ```
 
-目前是领域层的 140 个单元测试，不需要数据库，不到一秒跑完。
+共 188 个测试：
+
+- 领域层 140 个单元测试，不需要数据库，不到一秒跑完。
+- 基础设施层 48 个集成测试，对着 MySQL 跑，约半分钟。它们自己另建一个 `hotel_manage_test` 库，跑完删除，不碰开发用的库；连不上 MySQL 时自动跳过。
+
+只跑领域层：`uv run pytest tests/domain`。
+
+### 5. 推演：拨时间、试操作，不影响真实数据
+
+```bat
+python tools\sandbox.py start          创建推演库（真实库的一份副本）
+python tools\sandbox.py advance 2d     把推演时间往前拨 2 天
+python tools\sandbox.py status         查看当前的推演时间
+python tools\sandbox.py end            丢弃推演库
+```
+
+推演库叫 `hotel_manage_sim`。在里面的任何操作都不会影响 `hotel_manage`，丢弃后一切消失。时间只能往前拨；想回到起点就丢弃后重新创建。详见 [系统架构](docs/architecture.md#时间与推演)。
 
 ## 数据库对象
 
@@ -95,7 +115,7 @@ uv run pytest
 |---|---|
 | 表 | room_type、room、guest、sys_user、reservation、check_in、charge |
 | 视图 | v_room_status、v_occupancy、v_revenue |
-| 存储过程 | sp_checkout（退房结算，事务 + 回滚，各项金额分别返回） |
+| 存储过程 | sp_checkout（退房结算，事务 + 回滚，退房时刻由调用者传入，各项金额分别返回） |
 | 触发器 | trg_checkin_no_double（禁止同一房间重复开房） |
 
 ## 演示账号

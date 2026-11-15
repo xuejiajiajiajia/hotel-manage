@@ -99,7 +99,7 @@ CREATE TABLE check_in (
     guest_id     INT          NOT NULL                COMMENT '客人编号',
     room_no      VARCHAR(10)  NOT NULL                COMMENT '房号',
     user_id      INT          NOT NULL                COMMENT '经办人',
-    checkin_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '入住时间',
+    checkin_time DATETIME     NOT NULL                COMMENT '入住时间，由应用写入',
     expect_leave DATE         NOT NULL                COMMENT '预计离店日期',
     actual_leave DATETIME     DEFAULT NULL            COMMENT '实际离店时间',
     deposit      DECIMAL(8,2) NOT NULL DEFAULT 0.00   COMMENT '押金',
@@ -130,7 +130,7 @@ CREATE TABLE charge (
     checkin_id  INT          NOT NULL                COMMENT '入住单号',
     item_name   VARCHAR(30)  NOT NULL                COMMENT '费用项目',
     amount      DECIMAL(8,2) NOT NULL                COMMENT '金额',
-    charge_time DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '发生时间',
+    charge_time DATETIME     NOT NULL                COMMENT '发生时间，由应用写入',
     PRIMARY KEY (charge_id),
     KEY idx_charge_ci (checkin_id),
     CONSTRAINT fk_charge_ci FOREIGN KEY (checkin_id) REFERENCES check_in (checkin_id)
@@ -167,8 +167,9 @@ SELECT COUNT(*)                   AS 总房间数,
 FROM room;
 
 
--- 营收视图：报表页用，房费按实际天数（至少 1 晚）计算
--- 单价取入住单上记下的开房时价格，房型之后调价不影响已有的单子
+-- 营收视图：报表页用。只统计已退房的入住单，没结账的不算收入。
+-- 晚数按实际离店日期算（至少 1 晚），单价取入住单上记下的开房时价格。
+-- 在住客人到目前为止的账单不在这里：那需要知道“现在”，由应用的领域层计算。
 CREATE OR REPLACE VIEW v_revenue AS
 SELECT c.checkin_id          AS 入住单号,
        c.room_no             AS 房号,
@@ -177,19 +178,19 @@ SELECT c.checkin_id          AS 入住单号,
        c.checkin_time        AS 入住时间,
        c.actual_leave        AS 离店时间,
        c.room_price          AS 单价,
-       GREATEST(DATEDIFF(IFNULL(c.actual_leave, NOW()), c.checkin_time), 1) AS 晚数,
-       c.room_price * GREATEST(DATEDIFF(IFNULL(c.actual_leave, NOW()), c.checkin_time), 1) AS 房费,
+       GREATEST(DATEDIFF(c.actual_leave, c.checkin_time), 1) AS 晚数,
+       c.room_price * GREATEST(DATEDIFF(c.actual_leave, c.checkin_time), 1) AS 房费,
        IFNULL(SUM(ch.amount), 0) AS 消费,
-       c.room_price * GREATEST(DATEDIFF(IFNULL(c.actual_leave, NOW()), c.checkin_time), 1)
-         + IFNULL(SUM(ch.amount), 0) AS 合计,
-       c.ci_status           AS 状态
+       c.room_price * GREATEST(DATEDIFF(c.actual_leave, c.checkin_time), 1)
+         + IFNULL(SUM(ch.amount), 0) AS 合计
 FROM check_in c
 JOIN guest g        ON c.guest_id = g.guest_id
 JOIN room r         ON c.room_no  = r.room_no
 JOIN room_type t    ON r.type_id  = t.type_id
 LEFT JOIN charge ch ON ch.checkin_id = c.checkin_id
+WHERE c.ci_status = '已退房'
 GROUP BY c.checkin_id, c.room_no, g.guest_name, t.type_name,
-         c.checkin_time, c.actual_leave, c.room_price, c.ci_status
+         c.checkin_time, c.actual_leave, c.room_price
 ORDER BY c.checkin_id DESC;
 
 
@@ -203,11 +204,13 @@ DELIMITER $$
 
 -- 退房结算。应用程序的账单在领域层计算，不调用本过程；
 -- 它是数据库层面独立可用的退房方式，可在 SQL 客户端里直接调用。
+-- p_now 是退房时刻，由调用者给出；本过程不自己取当前时间。
 -- 成功时 p_msg 为 '退房成功'，各项金额分别返回；
 -- 失败时 p_msg 说明原因，其余输出为 NULL。
 -- p_balance = 押金 - 合计：正数是应退给客人的，负数是客人还要补的。
 CREATE PROCEDURE sp_checkout(
     IN  p_checkin_id INT,
+    IN  p_now        DATETIME,
     OUT p_nights     INT,
     OUT p_room_fee   DECIMAL(10,2),
     OUT p_charges    DECIMAL(10,2),
@@ -220,6 +223,7 @@ BEGIN
     DECLARE v_status  VARCHAR(10);
     DECLARE v_room    VARCHAR(10);
     DECLARE v_price   DECIMAL(8,2);
+    DECLARE v_checkin DATETIME;
 
     -- 任何 SQL 异常都回滚，保证退房要么全成功、要么全不变
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
@@ -236,9 +240,9 @@ BEGIN
     START TRANSACTION;
 
     -- 单价用入住单上记下的开房时价格，不再去查房型表
-    SELECT c.ci_status, c.room_no, c.room_price, c.deposit,
-           GREATEST(DATEDIFF(NOW(), c.checkin_time), 1)
-      INTO v_status, v_room, v_price, p_deposit, p_nights
+    SELECT c.ci_status, c.room_no, c.room_price, c.deposit, c.checkin_time,
+           GREATEST(DATEDIFF(p_now, c.checkin_time), 1)
+      INTO v_status, v_room, v_price, p_deposit, v_checkin, p_nights
       FROM check_in c
      WHERE c.checkin_id = p_checkin_id
        FOR UPDATE;
@@ -251,6 +255,10 @@ BEGIN
         SET p_nights = NULL, p_deposit = NULL;
         SET p_msg = CONCAT('该单状态为「', v_status, '」，不能退房');
         ROLLBACK;
+    ELSEIF p_now IS NULL OR p_now < v_checkin THEN
+        SET p_nights = NULL, p_deposit = NULL;
+        SET p_msg = '退房时刻不能为空，也不能早于入住时间';
+        ROLLBACK;
     ELSE
         SET p_room_fee = v_price * p_nights;
         SELECT IFNULL(SUM(amount), 0) INTO p_charges
@@ -258,7 +266,7 @@ BEGIN
         SET p_total   = p_room_fee + p_charges;
         SET p_balance = p_deposit - p_total;
 
-        UPDATE check_in SET actual_leave = NOW(), ci_status = '已退房'
+        UPDATE check_in SET actual_leave = p_now, ci_status = '已退房'
          WHERE checkin_id = p_checkin_id;
         UPDATE room SET room_status = '待清扫' WHERE room_no = v_room;
 
