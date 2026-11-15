@@ -94,7 +94,7 @@ uv run pytest
 |---|---|
 | 表 | room_type、room、guest、sys_user、reservation、check_in、charge |
 | 视图 | v_room_status、v_occupancy、v_revenue |
-| 存储过程 | sp_checkout（退房结算，事务 + 回滚） |
+| 存储过程 | sp_checkout（退房结算，事务 + 回滚，各项金额分别返回） |
 | 触发器 | trg_checkin_no_double（禁止同一房间重复开房） |
 
 ## 演示账号
@@ -105,7 +105,7 @@ uv run pytest
 | front01 | 123456 | 前台 |
 | front02 | 123456 | 前台 |
 
-账号来自 `sql/default_data.sql`，首次初始化后即可使用。
+账号来自 `sql/default_data.sql`，首次初始化后即可使用。数据库里存的是密码的哈希值，不是上表中的明文。
 
 ## 文档
 

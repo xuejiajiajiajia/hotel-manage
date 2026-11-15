@@ -40,7 +40,8 @@ CREATE TABLE room (
     CONSTRAINT fk_room_type FOREIGN KEY (type_id)
         REFERENCES room_type (type_id)
         ON UPDATE CASCADE ON DELETE RESTRICT,
-    CONSTRAINT ck_floor CHECK (floor_no BETWEEN -3 AND 100)
+    CONSTRAINT ck_floor CHECK (floor_no BETWEEN -3 AND 100),
+    CONSTRAINT ck_room_status CHECK (room_status IN ('空闲','已入住','待清扫','维修'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='客房表';
 
 
@@ -50,17 +51,18 @@ CREATE TABLE guest (
     guest_name   VARCHAR(20) NOT NULL                COMMENT '姓名',
     gender       CHAR(2)     NOT NULL                COMMENT '性别：男/女',
     phone        VARCHAR(20) NOT NULL                COMMENT '联系电话',
-    member_level VARCHAR(10) DEFAULT '普通'          COMMENT '会员等级',
+    member_level VARCHAR(10) NOT NULL DEFAULT '普通' COMMENT '会员等级：普通/银卡/金卡',
     PRIMARY KEY (guest_id),
     UNIQUE KEY uk_id_card (id_card),
-    CONSTRAINT ck_gender CHECK (gender IN ('男','女'))
+    CONSTRAINT ck_gender CHECK (gender IN ('男','女')),
+    CONSTRAINT ck_member_level CHECK (member_level IN ('普通','银卡','金卡'))
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='客人表';
 
 
 CREATE TABLE sys_user (
     user_id   INT         NOT NULL AUTO_INCREMENT COMMENT '操作员编号',
     account   VARCHAR(20) NOT NULL                COMMENT '登录账号',
-    password  VARCHAR(40) NOT NULL                COMMENT '密码',
+    password  VARCHAR(255) NOT NULL               COMMENT '密码的哈希值，不存明文',
     real_name VARCHAR(20) NOT NULL                COMMENT '姓名',
     role      VARCHAR(10) NOT NULL                COMMENT '角色：管理员/前台',
     PRIMARY KEY (user_id),
@@ -77,6 +79,7 @@ CREATE TABLE reservation (
     leave_date  DATE        NOT NULL                 COMMENT '预离日期',
     room_count  SMALLINT    NOT NULL DEFAULT 1       COMMENT '间数',
     res_status  VARCHAR(10) NOT NULL DEFAULT '已预订' COMMENT '已预订/已入住/已取消/未到',
+    opened_count SMALLINT   NOT NULL DEFAULT 0       COMMENT '办理入住时实际开出的间数',
     PRIMARY KEY (res_id),
     KEY idx_res_guest (guest_id),
     KEY idx_res_type (type_id),
@@ -85,7 +88,9 @@ CREATE TABLE reservation (
     CONSTRAINT fk_res_type FOREIGN KEY (type_id) REFERENCES room_type (type_id)
         ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT ck_res_dates CHECK (leave_date > arrive_date),
-    CONSTRAINT ck_res_count CHECK (room_count > 0)
+    CONSTRAINT ck_res_count CHECK (room_count > 0),
+    CONSTRAINT ck_res_status CHECK (res_status IN ('已预订','已入住','已取消','未到')),
+    CONSTRAINT ck_res_opened CHECK (opened_count BETWEEN 0 AND room_count)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='预订单表';
 
 
@@ -99,10 +104,13 @@ CREATE TABLE check_in (
     actual_leave DATETIME     DEFAULT NULL            COMMENT '实际离店时间',
     deposit      DECIMAL(8,2) NOT NULL DEFAULT 0.00   COMMENT '押金',
     ci_status    VARCHAR(10)  NOT NULL DEFAULT '在住' COMMENT '在住/已退房',
+    room_price   DECIMAL(8,2) NOT NULL                COMMENT '开房时的房价(元/晚)，之后房型调价不影响本单',
+    res_id       INT          DEFAULT NULL            COMMENT '来自哪张预订单；散客开房为空',
     PRIMARY KEY (checkin_id),
     KEY idx_ci_guest (guest_id),
     KEY idx_ci_room (room_no),
     KEY idx_ci_user (user_id),
+    KEY idx_ci_res (res_id),
     CONSTRAINT fk_ci_guest FOREIGN KEY (guest_id) REFERENCES guest (guest_id)
         ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT fk_ci_room FOREIGN KEY (room_no) REFERENCES room (room_no)
@@ -110,7 +118,10 @@ CREATE TABLE check_in (
     CONSTRAINT fk_ci_user FOREIGN KEY (user_id) REFERENCES sys_user (user_id)
         ON UPDATE CASCADE ON DELETE RESTRICT,
     CONSTRAINT ck_ci_deposit CHECK (deposit >= 0),
-    CONSTRAINT ck_ci_status CHECK (ci_status IN ('在住','已退房'))
+    CONSTRAINT fk_ci_res FOREIGN KEY (res_id) REFERENCES reservation (res_id)
+        ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT ck_ci_status CHECK (ci_status IN ('在住','已退房')),
+    CONSTRAINT ck_ci_price CHECK (room_price > 0)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci COMMENT='入住单表';
 
 
@@ -157,6 +168,7 @@ FROM room;
 
 
 -- 营收视图：报表页用，房费按实际天数（至少 1 晚）计算
+-- 单价取入住单上记下的开房时价格，房型之后调价不影响已有的单子
 CREATE OR REPLACE VIEW v_revenue AS
 SELECT c.checkin_id          AS 入住单号,
        c.room_no             AS 房号,
@@ -164,10 +176,11 @@ SELECT c.checkin_id          AS 入住单号,
        t.type_name           AS 房型,
        c.checkin_time        AS 入住时间,
        c.actual_leave        AS 离店时间,
+       c.room_price          AS 单价,
        GREATEST(DATEDIFF(IFNULL(c.actual_leave, NOW()), c.checkin_time), 1) AS 晚数,
-       t.price * GREATEST(DATEDIFF(IFNULL(c.actual_leave, NOW()), c.checkin_time), 1) AS 房费,
+       c.room_price * GREATEST(DATEDIFF(IFNULL(c.actual_leave, NOW()), c.checkin_time), 1) AS 房费,
        IFNULL(SUM(ch.amount), 0) AS 消费,
-       t.price * GREATEST(DATEDIFF(IFNULL(c.actual_leave, NOW()), c.checkin_time), 1)
+       c.room_price * GREATEST(DATEDIFF(IFNULL(c.actual_leave, NOW()), c.checkin_time), 1)
          + IFNULL(SUM(ch.amount), 0) AS 合计,
        c.ci_status           AS 状态
 FROM check_in c
@@ -176,7 +189,7 @@ JOIN room r         ON c.room_no  = r.room_no
 JOIN room_type t    ON r.type_id  = t.type_id
 LEFT JOIN charge ch ON ch.checkin_id = c.checkin_id
 GROUP BY c.checkin_id, c.room_no, g.guest_name, t.type_name,
-         c.checkin_time, c.actual_leave, t.price, c.ci_status
+         c.checkin_time, c.actual_leave, c.room_price, c.ci_status
 ORDER BY c.checkin_id DESC;
 
 
@@ -188,54 +201,69 @@ DROP PROCEDURE IF EXISTS sp_checkout;
 
 DELIMITER $$
 
-CREATE PROCEDURE sp_checkout(IN p_checkin_id INT, OUT p_msg VARCHAR(200))
+-- 退房结算。应用程序的账单在领域层计算，不调用本过程；
+-- 它是数据库层面独立可用的退房方式，可在 SQL 客户端里直接调用。
+-- 成功时 p_msg 为 '退房成功'，各项金额分别返回；
+-- 失败时 p_msg 说明原因，其余输出为 NULL。
+-- p_balance = 押金 - 合计：正数是应退给客人的，负数是客人还要补的。
+CREATE PROCEDURE sp_checkout(
+    IN  p_checkin_id INT,
+    OUT p_nights     INT,
+    OUT p_room_fee   DECIMAL(10,2),
+    OUT p_charges    DECIMAL(10,2),
+    OUT p_total      DECIMAL(10,2),
+    OUT p_deposit    DECIMAL(8,2),
+    OUT p_balance    DECIMAL(10,2),
+    OUT p_msg        VARCHAR(200)
+)
 BEGIN
     DECLARE v_status  VARCHAR(10);
     DECLARE v_room    VARCHAR(10);
     DECLARE v_price   DECIMAL(8,2);
-    DECLARE v_deposit DECIMAL(8,2);
-    DECLARE v_nights  INT;
-    DECLARE v_roomfee DECIMAL(10,2);
-    DECLARE v_charge  DECIMAL(10,2);
-    DECLARE v_total   DECIMAL(10,2);
 
     -- 任何 SQL 异常都回滚，保证退房要么全成功、要么全不变
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
+        SET p_nights = NULL, p_room_fee = NULL, p_charges = NULL,
+            p_total = NULL, p_deposit = NULL, p_balance = NULL;
         SET p_msg = '结算失败，已回滚';
     END;
 
+    SET p_nights = NULL, p_room_fee = NULL, p_charges = NULL,
+        p_total = NULL, p_deposit = NULL, p_balance = NULL;
+
     START TRANSACTION;
 
-    SELECT c.ci_status, c.room_no, t.price, c.deposit,
+    -- 单价用入住单上记下的开房时价格，不再去查房型表
+    SELECT c.ci_status, c.room_no, c.room_price, c.deposit,
            GREATEST(DATEDIFF(NOW(), c.checkin_time), 1)
-      INTO v_status, v_room, v_price, v_deposit, v_nights
+      INTO v_status, v_room, v_price, p_deposit, p_nights
       FROM check_in c
-      JOIN room r      ON c.room_no = r.room_no
-      JOIN room_type t ON r.type_id = t.type_id
-     WHERE c.checkin_id = p_checkin_id;
+     WHERE c.checkin_id = p_checkin_id
+       FOR UPDATE;
 
     IF v_status IS NULL THEN
+        SET p_nights = NULL, p_deposit = NULL;
         SET p_msg = CONCAT('入住单 ', p_checkin_id, ' 不存在');
         ROLLBACK;
     ELSEIF v_status <> '在住' THEN
+        SET p_nights = NULL, p_deposit = NULL;
         SET p_msg = CONCAT('该单状态为「', v_status, '」，不能退房');
         ROLLBACK;
     ELSE
-        SET v_roomfee = v_price * v_nights;
-        SELECT IFNULL(SUM(amount), 0) INTO v_charge
+        SET p_room_fee = v_price * p_nights;
+        SELECT IFNULL(SUM(amount), 0) INTO p_charges
           FROM charge WHERE checkin_id = p_checkin_id;
-        SET v_total = v_roomfee + v_charge;
+        SET p_total   = p_room_fee + p_charges;
+        SET p_balance = p_deposit - p_total;
 
         UPDATE check_in SET actual_leave = NOW(), ci_status = '已退房'
          WHERE checkin_id = p_checkin_id;
         UPDATE room SET room_status = '待清扫' WHERE room_no = v_room;
 
         COMMIT;
-        SET p_msg = CONCAT('房号', v_room, ' 退房成功｜住', v_nights, '晚｜房费',
-                           v_roomfee, '｜消费', v_charge, '｜合计', v_total,
-                           '｜押金', v_deposit, '｜应退', v_deposit - v_total);
+        SET p_msg = '退房成功';
     END IF;
 END$$
 

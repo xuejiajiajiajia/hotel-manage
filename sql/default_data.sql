@@ -33,10 +33,13 @@ INSERT INTO room (room_no, floor_no, type_id, room_status, note) VALUES
 
 
 -- 3. 操作员（3 个，登录用）
+--    password 列存的是哈希值（Werkzeug 的 scrypt 格式），不是明文。
+--    对应的明文：admin 是 admin123，front01 和 front02 是 123456。
+--    要换密码：python -c "from werkzeug.security import generate_password_hash as g; print(g('新密码'))"
 INSERT INTO sys_user (user_id, account, password, real_name, role) VALUES
-(1, 'admin',   'admin123', '系统管理员', '管理员'),
-(2, 'front01', '123456',   '前台小王',   '前台'),
-(3, 'front02', '123456',   '前台小李',   '前台');
+(1, 'admin', 'scrypt:32768:8:1$I6tLZSF8cd8bemhP$12c2332a4d319141909a385073464b84c5aef93d1a5c3df0abd32db3966a73144adb06809a99cdf920f69976da9fef20f2ebb371e492f942030e62a72b711019', '系统管理员', '管理员'),
+(2, 'front01', 'scrypt:32768:8:1$sBF2936CXnDJoLgE$165105cce9abba789b60aeb4c21f72755c5e4a73a140960b6269bab0e2a93a22d31728d89d96bd80986445d6cf6a86c21b93fd2b0342a5941739ff11f0583b9b', '前台小王', '前台'),
+(3, 'front02', 'scrypt:32768:8:1$5nfF6AzoR4rSIYII$85bfdb0edd9169f6c9b1e5c8d45466e85833b7b09c5245cbf0b7116de721732999519ea3c8261c7fbaee5a0333250e6fd1b76032e5584711285f95151c5ab1f7', '前台小李', '前台');
 
 
 -- ------------------------------------------------------------

@@ -51,7 +51,7 @@ DEFAULT_DATABASE_URL = "mysql+pymysql://root:383838@127.0.0.1:3306/hotel_manage?
 - `DROP DATABASE IF EXISTS hotel_manage` + `CREATE DATABASE`
 - 7 张表：room_type、room、guest、sys_user、reservation、check_in、charge
 - 3 个视图：v_room_status、v_occupancy、v_revenue
-- 1 个存储过程：sp_checkout（退房结算，事务 + 回滚）
+- 1 个存储过程：sp_checkout（退房结算，事务 + 回滚，各项金额用 OUT 参数分别返回）
 - 1 个触发器：trg_checkin_no_double（同一房间不能重复开房）
 
 > 注意：开头会删库，跑之前确认里面没有要保留的数据。
