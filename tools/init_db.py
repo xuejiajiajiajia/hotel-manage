@@ -7,6 +7,10 @@
     python tools/init_db.py --seed       # 顺带导入演练数据
     python tools/init_db.py --dry-run    # 只检查连接和文件，不动数据库
     python tools/init_db.py --yes        # 跳过“会删库”的确认（慎用）
+    python tools/init_db.py --no-input --seed --yes   # 不提问，全部用配置里的值
+
+没有控制台时（管道、脚本、IDE 的运行面板）会自动按 --no-input 处理：
+连接信息直接用 app/config.py 的值，不再停下来等输入。
 
 执行顺序固定为：
     initial.sql -> default_data.sql ->（可选）demo_data.sql
@@ -91,12 +95,52 @@ def find_mysql() -> Path:
     )
 
 
+# 是否允许提问。main() 里根据 --no-input 和 stdin 是否为终端决定。
+# getpass 在 Windows 上直接读控制台，没有控制台时会一直卡住且不报错，
+# 所以非交互环境下必须完全跳过提问。
+INTERACTIVE = True
+
+
+def stdin_is_console() -> bool:
+    """stdin 是不是一个真的能打字的终端。
+
+    Windows 上 isatty() 对 NUL 设备也返回 True，所以再用 GetConsoleMode
+    确认一次：只有真正的控制台句柄才会成功。
+    """
+    if sys.stdin is None or not sys.stdin.isatty():
+        return False
+    if os.name != "nt":
+        return True
+    import ctypes
+    import msvcrt
+
+    try:
+        handle = msvcrt.get_osfhandle(sys.stdin.fileno())
+    except (OSError, ValueError):
+        return False
+    mode = ctypes.c_uint()
+    return bool(
+        ctypes.windll.kernel32.GetConsoleMode(
+            ctypes.c_void_p(handle), ctypes.byref(mode)
+        )
+    )
+
+
 def ask(label: str, default: str | None = None, secret: bool = False) -> str:
+    global INTERACTIVE
+    if not INTERACTIVE:
+        return default or ""
     shown = f" [{default}]" if default else ""
-    if secret:
-        value = getpass.getpass(f"{label}{shown}: ")
-    else:
-        value = input(f"{label}{shown}: ").strip()
+    try:
+        if secret:
+            value = getpass.getpass(f"{label}{shown}: ")
+        else:
+            value = input(f"{label}{shown}: ").strip()
+    except EOFError:
+        # 输入流已经结束，后面的问题也不会有人回答
+        INTERACTIVE = False
+        print("（没有输入，使用默认值）")
+        return default or ""
     return value or (default or "")
 
 
@@ -154,7 +198,18 @@ def main() -> int:
     parser.add_argument("--seed", action="store_true", help="执行完后导入演练数据")
     parser.add_argument("--dry-run", action="store_true", help="只检查连接和文件，不执行")
     parser.add_argument("--yes", action="store_true", help="跳过删库确认")
+    parser.add_argument(
+        "--no-input",
+        action="store_true",
+        help="不提问，连接信息全部用 app/config.py 的值（没有控制台时自动启用）",
+    )
     args = parser.parse_args()
+
+    global INTERACTIVE
+    INTERACTIVE = not args.no_input and stdin_is_console()
+    if not INTERACTIVE:
+        # 输出被管道接走时默认是块缓冲，中途出错会什么都看不到
+        sys.stdout.reconfigure(line_buffering=True)
 
     print("=" * 56)
     print("宾馆客房管理系统 · 数据库初始化")
@@ -177,6 +232,8 @@ def main() -> int:
         f"连接配置    ：{settings['user']}@{settings['host']}:{settings['port']}"
         f"/{settings['database']}（来自 app/config.py）"
     )
+    if not INTERACTIVE:
+        print("非交互模式  ：不提问，连接信息使用上面的配置")
     print()
 
     host = args.host or ask("MySQL 主机", settings["host"])
@@ -200,7 +257,7 @@ def main() -> int:
     files = [name for name, _, required in PLAN if required]
     if args.seed:
         files.append("demo_data.sql")
-    else:
+    elif INTERACTIVE:
         answer = input("是否导入演练数据（客人/预订/入住/消费）? [y/N]: ").strip().lower()
         if answer in ("y", "yes"):
             files.append("demo_data.sql")
@@ -216,6 +273,9 @@ def main() -> int:
 
     if not args.dry_run and not args.yes:
         print("\n注意：initial.sql 开头会 DROP 并重建数据库，库里原有数据会丢失。")
+        if not INTERACTIVE:
+            print("非交互模式下不会自动删库：确认要重建请加 --yes。已取消。")
+            return 1
         if input('确认继续请输入 yes：').strip().lower() != "yes":
             print("已取消。")
             return 1
