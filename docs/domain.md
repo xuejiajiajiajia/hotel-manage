@@ -309,6 +309,8 @@ stateDiagram-v2
 - `save` 保存对已有对象的修改。`StayRepository.save` 同时让库里的消费明细与 `stay.charges` 一致。
 - 唯一性冲突抛 `AlreadyExists`，被引用而删不掉抛 `InUse`。
 
+这些接口的实现在 `app/infrastructure/mysql/`，每个接口一个类。`save`、`remove` 在对象不存在时抛 `NotFound`。
+
 这些仓储只服务于写操作。列表、报表等只读查询不经过它们，见 [architecture.md](architecture.md#只读查询走捷径)。
 
 ## 业务异常

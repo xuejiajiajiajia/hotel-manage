@@ -15,8 +15,8 @@ hotel-manage/
 ├── app/                  后端，Python 的导入根目录
 │   ├── config.py         数据库连接配置，读 .env 或默认值
 │   ├── domain/           领域层：业务对象、业务规则、仓储接口
-│   ├── application/      应用层：目前有时钟接口
-│   └── infrastructure/   基础设施层：连接与事务、时钟、推演、密码哈希
+│   ├── application/      应用层：目前有时钟接口、只读查询的接口
+│   └── infrastructure/   基础设施层：连接与事务、报错翻译、仓储、只读查询、时钟、推演、密码哈希
 ├── sql/
 │   ├── initial.sql       建库、表、视图、存储过程、触发器（不含数据）
 │   ├── default_data.sql  默认数据：房型、客房、操作员
@@ -91,10 +91,10 @@ python tools\init_db.py
 uv run pytest
 ```
 
-共 208 个测试：
+共 312 个测试：
 
 - 领域层 140 个单元测试，不需要数据库，不到一秒跑完。
-- 基础设施层 68 个测试，其中多数对着 MySQL 跑，约半分钟。它们自己另建一个 `hotel_manage_test` 库，跑完删除，不碰开发用的库；连不上 MySQL 时自动跳过。
+- 基础设施层 172 个测试，其中多数对着 MySQL 跑，约半分钟。它们自己另建一个 `hotel_manage_test` 库，跑完删除，不碰开发用的库；连不上 MySQL 时自动跳过。
 
 只跑领域层：`uv run pytest tests/domain`。
 

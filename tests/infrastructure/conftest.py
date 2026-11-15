@@ -118,6 +118,27 @@ def db(settings):
         yield database
 
 
+class _Rollback(Exception):
+    """只用来让事务回滚。"""
+
+
+@pytest.fixture
+def tx(db):
+    """测试库的连接，放在一个最后一定回滚的事务里：测试里怎么改都不会留下痕迹。
+
+    测试里再开的 with db.transaction() / with uow 会成为内层事务，不会真正提交。
+    """
+    manager = db.transaction()
+    manager.__enter__()
+    try:
+        yield db
+    finally:
+        try:
+            manager.__exit__(_Rollback, _Rollback(), None)
+        except _Rollback:
+            pass
+
+
 @pytest.fixture
 def sim(settings, sandbox):
     """已经创建好的推演库，以及连到它的连接。"""
