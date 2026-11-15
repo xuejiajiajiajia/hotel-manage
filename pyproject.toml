@@ -11,6 +11,16 @@ dependencies = [
     "cryptography>=44",
 ]
 
+[dependency-groups]
+dev = [
+    "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# 和运行时一致：app/ 是导入根目录，所以写 from domain.room import Room
+pythonpath = ["app"]
+
 [tool.uv]
 # 这是一个应用，不是要发布的库：只装依赖，不把项目本身打包安装
 package = false
