@@ -90,7 +90,9 @@ tests/
 └── api/                接口测试，用 Flask 的测试客户端；会改数据的都在推演库里做
 tools/
 ├── init_db.py          建库与初始化
-└── sandbox.py          推演库的命令行工具
+├── sandbox.py          推演库的命令行工具
+├── start.py            一键启动：检查环境，同时启动后端和前端
+└── port.py             查出占用端口的进程，需要时结束它
 ```
 
 `app/` 是 Python 的导入根目录，所以代码里写 `from domain.room import Room`。

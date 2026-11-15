@@ -5,12 +5,9 @@
 //   2. 从每个响应的 X-Now 响应头读出后端时间，存进全局时钟（src/clock.js）；
 //   3. 把 {"error": "..."} 转成 ApiError 抛出，401 和推演库不存在交给登记的处理函数。
 //
-// 默认向后端发真实请求（开发时由 Vite 把 /api 转发到 Flask）。
-// 没有后端时可以用 `npm run dev:mock` 启动，请求改由 src/mock/ 的占位实现在浏览器里处理。
+// 请求发给后端（开发时由 Vite 把 /api 转发到 Flask）。
 
 import { isSim, setServerNow } from '../clock'
-
-const USE_MOCK = import.meta.env.VITE_USE_MOCK === '1'
 
 /**
  * 接口失败时抛出。
@@ -47,12 +44,6 @@ function queryString(query) {
 }
 
 async function send(method, path, query, body, headers) {
-  if (USE_MOCK) {
-    const { mockRequest } = await import('../mock/server')
-    const res = await mockRequest(method, path, query, body, headers)
-    return { status: res.status, payload: res.payload, serverNow: res.headers['X-Now'] }
-  }
-
   let res
   try {
     // 登录状态靠 session cookie，同源请求会自动带上

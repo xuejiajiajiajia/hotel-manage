@@ -277,15 +277,15 @@ def test_revenue_report(api):
     api.login()
     report = data(api.get("/api/reports/revenue", {"from": days(-2), "to": days(0)}))
     assert (report["from"], report["to"]) == (days(-2), days(0))
-    # 只有入住单 5 已退房：2 晚 × 288 + 消费 145
-    assert report["summary"] == {"stay_count": 1, "nights": 2, "room_fee": 576, "charges": 145, "total": 721}
+    # 只有入住单 5 已退房（大床房 503）：2 晚 × 358 + 消费 145
+    assert report["summary"] == {"stay_count": 1, "nights": 2, "room_fee": 716, "charges": 145, "total": 861}
     assert [d["date"] for d in report["by_day"]] == [days(-2), days(-1), days(0)]
-    assert report["by_day"][1] == {"date": days(-1), "room_fee": 576, "charges": 145, "total": 721}
+    assert report["by_day"][1] == {"date": days(-1), "room_fee": 716, "charges": 145, "total": 861}
     assert report["by_day"][0]["total"] == 0
     assert len(report["by_type"]) == 4
-    assert report["by_type"][0]["total"] == 721
+    assert [t["total"] for t in report["by_type"]] == [0, 861, 0, 0]
     item = report["items"][0]
-    assert (item["stay_id"], item["room_no"], item["total"]) == (5, "303", 721)
+    assert (item["stay_id"], item["room_no"], item["total"]) == (5, "503", 861)
     assert MOMENT.fullmatch(item["checkout_time"])
 
     assert error(api.get("/api/reports/revenue", {"from": days(0), "to": days(-1)}), 400)

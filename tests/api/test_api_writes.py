@@ -52,14 +52,14 @@ def test_room_crud(admin):
 
 
 def test_front_desk_can_change_room_status(front):
-    data(front.post("/api/rooms/303/clean"))
-    assert room(front, "303")["room_status"] == "空闲"
-    assert error(front.post("/api/rooms/303/clean"), 409)  # 已经不是待清扫
+    data(front.post("/api/rooms/503/clean"))
+    assert room(front, "503")["room_status"] == "空闲"
+    assert error(front.post("/api/rooms/503/clean"), 409)  # 已经不是待清扫
 
-    data(front.post("/api/rooms/303/maintenance", {"note": "水龙头漏水"}))
-    assert (room(front, "303")["room_status"], room(front, "303")["note"]) == ("维修", "水龙头漏水")
-    data(front.post("/api/rooms/303/maintenance/finish"))
-    assert room(front, "303")["room_status"] == "空闲"
+    data(front.post("/api/rooms/503/maintenance", {"note": "水龙头漏水"}))
+    assert (room(front, "503")["room_status"], room(front, "503")["note"]) == ("维修", "水龙头漏水")
+    data(front.post("/api/rooms/503/maintenance/finish"))
+    assert room(front, "503")["room_status"] == "空闲"
 
     assert error(front.post("/api/rooms/302/maintenance"), 409)  # 有人住着
     assert error(front.post("/api/rooms/999/clean"), 404) == "房间 999 不存在"
@@ -152,7 +152,7 @@ def test_reservation_lifecycle(front):
 
 
 def test_reservation_check_in_opens_several_rooms_at_once(front):
-    data(front.post("/api/rooms/303/clean"))  # 标准间现在有 301、303 两间空房
+    # 标准间有 301、303 两间空房，正好够预订 1 的 2 间
     result = data(
         front.post(
             "/api/reservations/1/check-in",
@@ -179,8 +179,8 @@ def test_reservation_check_in_with_fewer_rooms_releases_the_rest(front):
 
 
 def test_reservation_check_in_is_all_or_nothing(front):
-    # 303 待清扫，不能开：301 也不应该被开出去
-    assert error(front.post("/api/reservations/1/check-in", {"room_nos": ["301", "303"]}), 409)
+    # 302 住着人，不能开：301 也不应该被开出去
+    assert error(front.post("/api/reservations/1/check-in", {"room_nos": ["301", "302"]}), 409)
     assert room(front, "301")["room_status"] == "空闲"
     assert reservation(front, 1)["status"] == "已预订"
 
@@ -240,7 +240,7 @@ def test_walk_in_stay_from_open_to_check_out(front):
 
 
 def test_open_room_rejections(front):
-    assert error(front.post("/api/stays", {"guest_id": 7, "room_no": "303", "expect_leave": days(1)}), 409)  # 待清扫
+    assert error(front.post("/api/stays", {"guest_id": 7, "room_no": "503", "expect_leave": days(1)}), 409)  # 待清扫
     assert error(front.post("/api/stays", {"guest_id": 7, "room_no": "999", "expect_leave": days(1)}), 404)
     assert error(front.post("/api/stays", {"guest_id": 7, "expect_leave": days(1)}), 400) == "缺少 room_no"
     # 301 空着，但标准间今晚被预订 1 订满了

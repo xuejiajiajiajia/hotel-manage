@@ -148,13 +148,12 @@ def test_filter_by_status(app):
 
 def test_check_in_needs_every_room_to_be_vacant(app):
     with pytest.raises(RoomNotAvailable):
-        app.reservations.check_in(1, ["301", "303"], operator_id=2)  # 303 还没打扫
+        app.reservations.check_in(1, ["301", "302"], operator_id=2)  # 302 住着人
     assert room_status(app, "301") is RoomStatus.VACANT  # 301 没有被先开出去
     assert reservation_info(app, 1).status is ReservationStatus.BOOKED
 
 
 def test_check_in_two_rooms_at_once(app):
-    app.rooms.mark_clean("303")
     result = app.reservations.check_in(1, ["301", "303"], operator_id=3, deposit=300, guest_ids=[3, 7])
 
     assert (len(result.stay_ids), result.released) == (2, 0)
@@ -174,15 +173,13 @@ def test_check_in_with_fewer_rooms_releases_the_rest(app):
     assert (len(result.stay_ids), result.released) == (1, 1)
     assert reservation_info(app, 1).opened_count == 1
 
-    # 释放出来的那间可以给散客：303 打扫后开给别人
-    app.rooms.mark_clean("303")
+    # 释放出来的那间可以给散客：303 开给别人
     app.stays.open_room(7, "303", 2, days(1))
     assert tonight_remaining(app, STANDARD) == 0
 
 
 def test_reservation_cannot_be_used_twice(app):
     app.reservations.check_in(1, ["301"], operator_id=2)
-    app.rooms.mark_clean("303")
     with pytest.raises(InvalidState):
         app.reservations.check_in(1, ["303"], operator_id=2)
     assert room_status(app, "303") is RoomStatus.VACANT

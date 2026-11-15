@@ -1,7 +1,7 @@
 """领域服务接上真实的仓储：可用性和前台服务对着数据库里的数据是否算得对、存得下。
 
 演练数据里标准间（房型 1）的情况：
-    301 空闲    302 住着 1 号单（明天离店）    303 待清扫
+    301 空闲    302 住着 1 号单（明天离店）    303 空闲
     1 号预订：今天到店，住 2 晚，订 2 间
 所以今晚：可售 3 间，预订留 2 间，住着 1 间，剩余 0。
 """
@@ -123,7 +123,7 @@ def test_price_snapshot_survives_a_later_price_change(tx):
 def test_reservation_check_in_needs_vacant_rooms(tx):
     repos = Repos(tx)
     reservation = repos.reservations.get(1)
-    rooms = [repos.rooms.get("301"), repos.rooms.get("303")]  # 303 还没打扫
+    rooms = [repos.rooms.get("301"), repos.rooms.get("302")]  # 302 住着人
     with pytest.raises(RoomNotAvailable):
         repos.front_desk.check_in_reservation(reservation, rooms, repos.room_types.get(STANDARD), 2, NOW)
     assert reservation.status is ReservationStatus.BOOKED
@@ -132,11 +132,6 @@ def test_reservation_check_in_needs_vacant_rooms(tx):
 
 def test_reservation_check_in_of_two_rooms_is_saved(tx):
     repos = Repos(tx)
-    with repos.uow:
-        dirty = repos.rooms.get("303")
-        dirty.mark_clean()
-        repos.rooms.save(dirty)
-
     with repos.uow:
         reservation = repos.reservations.get(1)
         rooms = [repos.rooms.get("301"), repos.rooms.get("303")]
@@ -169,9 +164,6 @@ def test_taking_fewer_rooms_frees_one_for_a_walk_in(tx):
         repos.front_desk.open_room(repos.rooms.get("301"), standard, 7, 2, NOW, days(1))
 
     with repos.uow:
-        dirty = repos.rooms.get("303")
-        dirty.mark_clean()
-        repos.rooms.save(dirty)
         reservation = repos.reservations.get(1)
         room = repos.rooms.get("303")
         stays = repos.front_desk.check_in_reservation(reservation, [room], standard, 2, NOW)  # 订 2 间只要 1 间
@@ -196,10 +188,6 @@ def test_extending_into_a_night_with_a_spare_room(tx):
     assert repos.stays.get(1).expect_leave == days(2)
 
     # 续完之后明晚满了：再来一位散客就开不了
-    with repos.uow:
-        dirty = repos.rooms.get("303")
-        dirty.mark_clean()
-        repos.rooms.save(dirty)
     with pytest.raises(NoAvailability):
         repos.front_desk.open_room(repos.rooms.get("303"), repos.room_types.get(STANDARD), 7, 2, NOW, days(2))
 

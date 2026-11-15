@@ -18,17 +18,6 @@ async function submit() {
   loading.value = false
   if (ok) router.push(route.query.redirect || '/')
 }
-
-// 演示账号的提示只在占位模式（npm run dev:mock）下显示，密码对应占位数据
-const showDemo = import.meta.env.VITE_USE_MOCK === '1'
-const demoAccounts = [
-  { role: '管理员', account: 'admin', password: 'admin123' },
-  { role: '前台', account: 'front01', password: '123456' },
-]
-function fill(a) {
-  form.account = a.account
-  form.password = a.password
-}
 </script>
 
 <template>
@@ -45,14 +34,6 @@ function fill(a) {
         </el-form-item>
         <el-button type="primary" size="large" :loading="loading" style="width: 100%" @click="submit">登录</el-button>
       </el-form>
-
-      <div v-if="showDemo" class="demo">
-        <div class="hint">演示账号（点击填入）</div>
-        <div v-for="a in demoAccounts" :key="a.account" class="demo-row" @click="fill(a)">
-          <el-tag size="small" :type="a.role === '管理员' ? 'danger' : 'primary'" effect="plain">{{ a.role }}</el-tag>
-          <span>{{ a.account }} / {{ a.password }}</span>
-        </div>
-      </div>
     </div>
   </div>
 </template>
@@ -62,7 +43,4 @@ function fill(a) {
 .card { width: 360px; background: #fff; border-radius: 8px; padding: 36px 36px 28px; box-shadow: 0 12px 32px rgba(0, 0, 0, .25); }
 h1 { margin: 0 0 6px; font-size: 22px; }
 .muted { margin: 0 0 24px; font-size: 13px; }
-.demo { margin-top: 24px; padding-top: 16px; border-top: 1px dashed #dcdfe6; }
-.demo-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: #606266; cursor: pointer; }
-.demo-row:hover { color: #2f6fed; }
 </style>
