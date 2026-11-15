@@ -14,6 +14,7 @@ from .values import Role
 
 ACCOUNT = re.compile(r"[A-Za-z0-9_]{3,20}")
 MIN_PASSWORD_LENGTH = 6
+MAX_PASSWORD_LENGTH = 128
 
 
 @dataclass
@@ -61,6 +62,13 @@ class User:
 
 
 def check_password_strength(password: str) -> None:
-    """明文密码的最低要求。在算哈希之前调用。"""
-    if len(password or "") < MIN_PASSWORD_LENGTH:
+    """明文密码的要求。在算哈希之前调用。
+
+    上限是为了不让人提交一个极长的字符串去耗尽算哈希的时间，
+    正常的密码远到不了这个长度。
+    """
+    length = len(password or "")
+    if length < MIN_PASSWORD_LENGTH:
         raise ValidationError(f"密码至少 {MIN_PASSWORD_LENGTH} 位")
+    if length > MAX_PASSWORD_LENGTH:
+        raise ValidationError(f"密码不能超过 {MAX_PASSWORD_LENGTH} 位")
