@@ -60,7 +60,9 @@ hotel-manage/
 uv sync
 ```
 
-会在 `.venv/` 里装好 Flask、PyMySQL、cryptography。不用 uv 的话：
+会在 `.venv/` 里装好 Flask、PyMySQL、cryptography。前端另外需要 Node.js 20 及以上；它的依赖不用手动装，第一次用 `tools\start.py` 启动时会自动 `npm install`。
+
+后端不用 uv 的话：
 
 ```bat
 pip install flask pymysql cryptography
@@ -194,6 +196,7 @@ python tools\sandbox.py end            丢弃推演库
 
 | 项 | 值 |
 |---|---|
-| MySQL | 8.0.46，`127.0.0.1:3306` |
-| Python | 3.13（Anaconda），依赖 Flask 3.1.2、PyMySQL 2.2.8 |
+| MySQL | 8.x（开发环境 8.4；CHECK 约束需要 8.0.16 及以上），`127.0.0.1:3306` |
+| Python | 3.13，用 uv 管理；依赖 Flask 3.1、PyMySQL 1.2、cryptography，精确版本见 `uv.lock` |
+| Node.js | 20 及以上；前端依赖 Vue 3.5、Vite 5、Element Plus 2.9，精确版本见 `frontend/package-lock.json` |
 | mysql 客户端 | 自动查找：`MYSQL_BIN` 环境变量（可写在 `.env`）→ PATH → 常见安装目录 |

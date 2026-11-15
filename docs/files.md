@@ -10,7 +10,7 @@
 |---|---|---|---|
 | `README.md` | 项目总览、快速开始 | 人 | ✅ |
 | `.gitignore` | 忽略 IDE 配置、Python 缓存、本地密钥 | git | ✅ |
-| `docs/.env.example` | 数据库连接串模板 | 人（复制成 `.env`） | ✅ |
+| `docs/.env.example` | `.env` 的模板：数据库连接串，以及可选的 `SECRET_KEY`、`MYSQL_BIN` | 人（复制成 `.env`） | ✅ |
 | `docs/files.md` | 本文件 | 人 | ✅ |
 | `.env` | 本机真实的连接串，含密码 | `app/config.py` | ❌ |
 | `app/config.py` | 读 `.env` 或默认值，解析出 pymysql 参数 | 初始化工具、应用 | ✅ |
@@ -49,7 +49,6 @@
 | `.venv/` | `uv sync` 建出来的虚拟环境 | Python | ❌ |
 | `.idea/` | PyCharm 工程配置 | IDE | ❌ |
 | `.local/` | 参考资料、旧项目快照 | 人 | ❌ |
-| `src/` | 预留目录，目前为空 | — | ❌ |
 
 ## 每个文件到底做什么
 
@@ -64,6 +63,8 @@ DEFAULT_DATABASE_URL = "mysql+pymysql://root:383838@127.0.0.1:3306/hotel_manage?
 优先级：**环境变量 `DATABASE_URL` > 根目录 `.env` > 默认值**。
 
 `db_settings()` 把 URL 拆成 `host / port / user / password / database / charset`，应用和工具都调用它，不再各自维护一份。
+
+另有 `SECRET_KEY`：给登录用的 session cookie 签名，同样先读环境变量和 `.env`，没有就用开发用的默认值。
 
 ### `sql/initial.sql`
 
@@ -107,6 +108,48 @@ python tools/init_db.py --seed -y  # 不确认，直接重建（脚本里用）
 没有终端时（管道、脚本里调用）不会提问，此时重建已有的库必须加 `-y`。
 
 退出码：0 成功；1 取消、连接失败或执行出错；2 对象数量和 `initial.sql` 对不上。
+
+### `tools/sandbox.py`
+
+```
+python tools/sandbox.py start        # 创建推演库（已有则丢弃重建）
+python tools/sandbox.py status       # 推演库在不在、现在的推演时间
+python tools/sandbox.py advance 2d   # 往前拨，写法如 2d、3h30m
+python tools/sandbox.py end          # 丢弃推演库
+```
+
+和界面上的推演通栏、`/api/sandbox` 的四个接口做的是同一件事，背后都是 `app/infrastructure/sandbox.py`。
+
+### `tools/start.py`
+
+```
+python tools/start.py              # 检查、启动后端和前端、打开浏览器；Ctrl+C 一起停
+python tools/start.py --check      # 只检查，不启动，也不安装任何东西
+python tools/start.py --no-browser # 启动但不打开浏览器
+```
+
+流程：
+
+1. 逐项检查：后端依赖、MySQL 能否连接、数据库是否初始化、演练数据是不是当天导入的、Node.js 和前端依赖、5000 与 5173 端口是否空闲。不通过的项各给一句处理办法
+2. 前端缺 `node_modules` 时自动 `npm install`；演练数据过期只提醒，不拦着启动
+3. 启动 `app/app.py` 和 `npm run dev` 两个子进程，输出合并到当前终端，各带 `[后端]`、`[前端]` 的前缀
+4. 两边都有响应后打印访问地址并打开浏览器
+5. 按 Ctrl+C，或其中一个进程自己退出时，把两个都停掉（连同 npm 背后的 node 进程）
+
+它不会删库或重建数据库，需要重建时只给出命令。
+
+退出码：0 正常停止或检查通过；1 检查没通过、启动失败，或某个进程中途退出。
+
+### `tools/port.py`
+
+```
+python tools/port.py              # 看 5000、5173 被谁占着
+python tools/port.py 8080 3306    # 看指定的端口
+python tools/port.py --kill       # 确认后结束占用端口的进程
+python tools/port.py --kill -y    # 不确认，直接结束
+```
+
+列出正在监听这些端口的进程：程序名、进程号、完整命令行。`--kill` 连同子进程一起结束。默认的两个端口取自 `start.py`，只定义一次。
 
 ## 调用关系
 
