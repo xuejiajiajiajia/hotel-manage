@@ -37,7 +37,11 @@
   "files.encoding": "utf8",
   "files.eol": "\n",
   "files.associations": {
-    "*.sql": "sql"
+    "*.sql": "sql",
+    // VSCode 不内置 TOML。按 ini 显示能有基本高亮，
+    // 也避免被用户级设置或语言自动检测当成 Python、让 Pylance 报一堆假错
+    "*.toml": "ini",
+    "uv.lock": "ini"
   },
 
   // -----------------------------
@@ -53,5 +57,6 @@
     "**/.venv",
     "**/__pycache__",
     ".local"
-  ]
+  ],
+  "python.terminal.useEnvFile": true
 }
