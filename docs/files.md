@@ -14,7 +14,7 @@
 | `docs/files.md` | 本文件 | 人 | ✅ |
 | `.env` | 本机真实的连接串，含密码 | `app/config.py` | ❌ |
 | `app/config.py` | 读 `.env` 或默认值，解析出 pymysql 参数 | 初始化工具、应用 | ✅ |
-| `app/domain/` | 领域层：业务对象、业务规则、仓储接口，只用标准库 | 应用层、基础设施层（待写） | ✅ |
+| `app/domain/` | 领域层：业务对象、业务规则、仓储接口，只用标准库 | 应用层、基础设施层 | ✅ |
 | `tests/domain/` | 领域层单元测试，`uv run pytest` 运行 | 人 | ✅ |
 | `docs/architecture.md` | 系统架构说明 | 人 | ✅ |
 | `docs/domain.md` | 领域模型说明 | 人 | ✅ |
@@ -24,11 +24,15 @@
 | `sql/demo_data.sql` | 演练数据：客人、预订、入住单、消费 | 初始化工具、DBeaver | ✅ |
 | `tools/init_db.py` | 登录 MySQL，按顺序执行上面的 SQL，最后自检 | 人 | ✅ |
 | `tools/sandbox.py` | 推演库的命令行工具：创建、拨时间、查看、丢弃 | 人 | ✅ |
-| `app/application/` | 应用层：用例（登录、操作员、房型与客房、客人、可用性、预订、入住单、报表），以及时钟、查询、推演管理的接口 | API 层（待写） | ✅ |
-| `app/container.py` | 把基础设施层的实现交给用例，并为每次请求统一发放一个数据库连接 | API 层（待写）、测试 | ✅ |
+| `app/application/` | 应用层：用例（登录、操作员、房型与客房、客人、可用性、预订、入住单、报表），以及时钟、查询、推演管理的接口 | API 层 | ✅ |
+| `app/container.py` | 把基础设施层的实现交给用例，并为每次请求统一发放一个数据库连接 | API 层、测试 | ✅ |
+| `app/app.py` | 入口：创建 Flask 应用并注册 API；`python app/app.py` 在 5000 端口启动 | 人 | ✅ |
+| `app/api/` | API 层：每个模块一个蓝图，外加请求的公共部分 `context.py`、解析 `parsing.py`、序列化 `serializers.py`、统一错误处理 `errors.py` | `app/app.py`、前端 | ✅ |
+| `tests/api/` | 接口测试，用 Flask 的测试客户端；会改数据的都在推演库里做 | 人 | ✅ |
+| `docs/api.md` | 接口协议：前后端之间唯一的依据 | 人、前端 | ✅ |
 | `tests/application/` | 用例的集成测试，经由 `container.py` 使用真实的仓储 | 人 | ✅ |
 | `tests/conftest.py` | 需要数据库的测试共用的夹具：独立的测试库、自动回滚的事务、推演库 | 测试 | ✅ |
-| `app/infrastructure/` | 基础设施层：连接与事务 `db.py`、报错翻译 `errors.py`、六个仓储和只读查询 `mysql/`、时钟实现 `clock.py`、推演管理 `sandbox.py`、密码哈希 `security.py` | 工具、用例（待写） | ✅ |
+| `app/infrastructure/` | 基础设施层：连接与事务 `db.py`、报错翻译 `errors.py`、六个仓储和只读查询 `mysql/`、时钟实现 `clock.py`、推演管理 `sandbox.py`、密码哈希 `security.py` | 工具、`app/container.py` | ✅ |
 | `tests/infrastructure/` | 基础设施层集成测试，对着 MySQL 里一个独立的测试库跑，连不上时自动跳过 | 人 | ✅ |
 | `pyproject.toml` | 项目元数据与依赖：Flask、PyMySQL、cryptography | uv / pip / IDE | ✅ |
 | `uv.lock` | 依赖的精确版本，`uv sync` 按它安装 | uv | ✅ |
@@ -102,14 +106,14 @@ docs/.env.example ──复制并改名──> .env ─┐
                                         ├──> app/config.py
 app/config.py 里的默认值 ───────────────┘         │
                                                   ├──> tools/init_db.py ──> sql/*.sql
-                                                  └──> app/app.py（待写）
+                                                  └──> app/container.py ──> app/api/ ──> app/app.py
 ```
 
 ## 执行顺序
 
 1. 复制 `docs/.env.example` 到项目根目录，改名 `.env`（默认值能用时这步可跳过）
 2. `python tools/init_db.py`
-3. 以后启动应用
+3. `python app/app.py` 启动后端
 
 ## 常见修改
 
