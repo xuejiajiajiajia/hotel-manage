@@ -3,10 +3,10 @@
 数据库原理与方法课程设计（2024 级计算科学，2026—2027 学年第 1 学期）。
 
 - 架构：B/S。浏览器 → Flask 接口 → MySQL，后端按依赖倒置分层
-- 技术栈：MySQL 8 + Flask + PyMySQL
+- 技术栈：MySQL 8 + Flask + PyMySQL；前端 Vue 3 + Vite + Element Plus
 - 数据库：`hotel_manage`（独立库，不与其它课程设计共用）
 - 规模：7 张表、3 个视图、1 个存储过程、1 个触发器
-- 进度：**后端已完成**（数据库、领域层、基础设施层、应用层、API 层）；前端界面在另一个分支上，尚未合并
+- 进度：**后端和前端均已完成**（数据库、领域层、基础设施层、应用层、API 层、前端界面），前后端已联调
 
 ## 目录结构
 
@@ -20,6 +20,12 @@ hotel-manage/
 │   ├── application/      应用层：用例，以及时钟、查询、推演管理的接口
 │   ├── infrastructure/   基础设施层：连接与事务、报错翻译、仓储、只读查询、时钟、推演、密码哈希
 │   └── api/              API 层：Flask 蓝图、登录与权限、序列化、统一错误处理
+├── frontend/             前端：Vue 3 + Vite + Element Plus
+│   └── src/
+│       ├── api/          接口层：每个后端操作一个函数，页面只调用这里
+│       ├── views/        每个页面一个文件
+│       ├── components/   共用组件：开房、预订入住、账单、推演通栏等
+│       └── mock/         占位数据与占位后端，只在 npm run dev:mock 下使用
 ├── sql/
 │   ├── initial.sql       建库、表、视图、存储过程、触发器（不含数据）
 │   ├── default_data.sql  默认数据：房型、客房、操作员
@@ -35,6 +41,7 @@ hotel-manage/
 ├── docs/
 │   ├── architecture.md   系统架构：分层、依赖方向、层间约定
 │   ├── api.md            接口协议：前后端之间唯一的依据
+│   ├── frontend.md       前端说明：结构、启动方式、接口层、时间与推演的界面
 │   ├── domain.md         领域模型：对象、规则、状态流转
 │   ├── database.md       数据库结构：表、字段、约束、视图、存储过程、触发器
 │   ├── files.md          每个文件的作用与调用关系
@@ -95,7 +102,15 @@ uv run python app\app.py
 
 后端在 <http://127.0.0.1:5000> 启动，只提供 `/api` 下的 JSON 接口，不渲染页面。打开 <http://127.0.0.1:5000/api/clock> 能看到当前时间就说明启动成功。接口协议见 [docs/api.md](docs/api.md)。
 
-前端在另一个分支上，开发时由它的开发服务器把 `/api` 转发到这个地址。
+再启动前端（需要 Node 20）：
+
+```bat
+cd frontend
+npm install
+npm run dev
+```
+
+打开 <http://localhost:5173>，用下文的演示账号登录。前端的开发服务器把 `/api` 转发到后端的 5000 端口，所以要先启动后端。只想看界面、不启动后端和数据库时，用 `npm run dev:mock`，请求由浏览器里的占位数据处理。详见 [docs/frontend.md](docs/frontend.md)。
 
 ### 4. 运行测试
 
@@ -144,6 +159,7 @@ python tools\sandbox.py end            丢弃推演库
 
 - [系统架构](docs/architecture.md)：分层、依赖方向、一次请求的完整过程、层间约定
 - [接口协议](docs/api.md)：每个接口的路径、权限、请求和返回，以及状态码、时间、金额的格式
+- [前端说明](docs/frontend.md)：目录结构、启动方式、接口层、时间与推演模式在界面上的做法
 - [领域模型](docs/domain.md)：业务对象、规则、状态流转图
 - [数据库结构](docs/database.md)：E-R 图、每张表的字段与约束、视图、存储过程、触发器
 - [文件说明](docs/files.md)：每个文件的职责、调用关系、常见修改位置

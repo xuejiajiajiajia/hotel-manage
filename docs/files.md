@@ -1,8 +1,8 @@
 # 项目文件说明
 
-一句话概括：**`sql/` 是数据库的定义，`tools/` 是把它跑起来的工具，`app/` 是后端应用。**
+一句话概括：**`sql/` 是数据库的定义，`tools/` 是把它跑起来的工具，`app/` 是后端应用，`frontend/` 是前端界面。**
 
-后端怎么分层见 [architecture.md](architecture.md)，领域层里的业务对象和规则见 [domain.md](domain.md)，数据库的表结构见 [database.md](database.md)。
+后端怎么分层见 [architecture.md](architecture.md)，前端的结构见 [frontend.md](frontend.md)，领域层里的业务对象和规则见 [domain.md](domain.md)，数据库的表结构见 [database.md](database.md)。
 
 ## 文件清单
 
@@ -30,6 +30,14 @@
 | `app/api/` | API 层：每个模块一个蓝图，外加请求的公共部分 `context.py`、解析 `parsing.py`、序列化 `serializers.py`、统一错误处理 `errors.py` | `app/app.py`、前端 | ✅ |
 | `tests/api/` | 接口测试，用 Flask 的测试客户端；会改数据的都在推演库里做 | 人 | ✅ |
 | `docs/api.md` | 接口协议：前后端之间唯一的依据 | 人、前端 | ✅ |
+| `docs/frontend.md` | 前端说明：结构、启动方式、接口层、时间与推演的界面 | 人 | ✅ |
+| `frontend/` | 前端工程：`package.json`、`vite.config.js`（把 `/api` 转发到后端）、`index.html`、`.env.mock`（占位模式的开关） | npm / Vite | ✅ |
+| `frontend/src/api/` | 接口层：每个后端操作一个函数；`http.js` 是唯一发请求的地方，统一加 `X-Mode`、读 `X-Now` | 页面 | ✅ |
+| `frontend/src/views/`、`components/`、`layouts/` | 页面、共用组件、侧栏加顶栏的布局 | 路由 | ✅ |
+| `frontend/src/router/`、`stores/` | 路由与角色守卫、当前登录的操作员 | 页面 | ✅ |
+| `frontend/src/clock.js`、`sim.js` | 全局时钟与模式；进入、退出推演和对推演库的操作 | 接口层、页面 | ✅ |
+| `frontend/src/mock/` | 占位数据和占位后端，只在 `npm run dev:mock` 下使用 | 接口层 | ✅ |
+| `frontend/node_modules/`、`frontend/dist/` | `npm install` 装的依赖、`npm run build` 的产物 | npm / Vite | ❌ |
 | `tests/application/` | 用例的集成测试，经由 `container.py` 使用真实的仓储 | 人 | ✅ |
 | `tests/conftest.py` | 需要数据库的测试共用的夹具：独立的测试库、自动回滚的事务、推演库 | 测试 | ✅ |
 | `app/infrastructure/` | 基础设施层：连接与事务 `db.py`、报错翻译 `errors.py`、六个仓储和只读查询 `mysql/`、时钟实现 `clock.py`、推演管理 `sandbox.py`、密码哈希 `security.py` | 工具、`app/container.py` | ✅ |
