@@ -178,7 +178,7 @@ erDiagram
 | `uk_account` | 账号不能重复 |
 | `ck_role` | `role` 只能是 管理员、前台 |
 
-`password` 存的是 Werkzeug 生成的哈希串（scrypt 格式，约 160 个字符）。登录时按账号取出这一行，由程序校验密码，不在 SQL 里比对。
+`password` 存的是 Werkzeug 生成的哈希串（scrypt 格式，约 160 个字符），由 `app/infrastructure/security.py` 生成和校验。登录时按账号取出这一行，由程序校验密码，不在 SQL 里比对。同一个密码每次算出的哈希串都不同，所以也无法在 SQL 里比对。
 
 ### reservation 预订单表
 

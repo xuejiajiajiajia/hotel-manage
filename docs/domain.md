@@ -203,7 +203,7 @@ stateDiagram-v2
 
 - 账号由字母、数字、下划线组成，长度 3 到 20，创建后不能修改。
 - 角色为管理员或前台。`require_admin()` 在不是管理员时抛 `PermissionDenied`。
-- 只保存密码的哈希值。明文密码至少 6 位（`check_password_strength`）。哈希怎么算由基础设施层通过 `PasswordHasher` 接口提供。
+- 只保存密码的哈希值。明文密码 6 到 128 位（`check_password_strength`），上限是为了不让极长的输入耗尽算哈希的时间。哈希怎么算由基础设施层通过 `PasswordHasher` 接口提供，实现在 `app/infrastructure/security.py`。
 
 三者的 `update(...)` 方法都是整体修改：校验不通过时保持原值不变。
 
