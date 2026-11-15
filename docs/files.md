@@ -2,7 +2,7 @@
 
 一句话概括：**`sql/` 是数据库的定义，`tools/` 是把它跑起来的工具，`app/` 是后端应用。**
 
-后端怎么分层见 [architecture.md](architecture.md)，领域层里的业务对象和规则见 [domain.md](domain.md)。
+后端怎么分层见 [architecture.md](architecture.md)，领域层里的业务对象和规则见 [domain.md](domain.md)，数据库的表结构见 [database.md](database.md)。
 
 ## 文件清单
 
@@ -18,6 +18,7 @@
 | `tests/domain/` | 领域层单元测试，`uv run pytest` 运行 | 人 | ✅ |
 | `docs/architecture.md` | 系统架构说明 | 人 | ✅ |
 | `docs/domain.md` | 领域模型说明 | 人 | ✅ |
+| `docs/database.md` | 数据库结构说明（数据字典） | 人 | ✅ |
 | `sql/initial.sql` | 建库 + 7 表 + 3 视图 + 存储过程 + 触发器 | 初始化工具、DBeaver | ✅ |
 | `sql/default_data.sql` | 默认数据：房型、客房、操作员 | 初始化工具、DBeaver | ✅ |
 | `sql/demo_data.sql` | 演练数据：客人、预订、入住单、消费 | 初始化工具、DBeaver | ✅ |
@@ -51,7 +52,7 @@ DEFAULT_DATABASE_URL = "mysql+pymysql://root:383838@127.0.0.1:3306/hotel_manage?
 - `DROP DATABASE IF EXISTS hotel_manage` + `CREATE DATABASE`
 - 7 张表：room_type、room、guest、sys_user、reservation、check_in、charge
 - 3 个视图：v_room_status、v_occupancy、v_revenue
-- 1 个存储过程：sp_checkout（退房结算，事务 + 回滚）
+- 1 个存储过程：sp_checkout（退房结算，事务 + 回滚，各项金额用 OUT 参数分别返回）
 - 1 个触发器：trg_checkin_no_double（同一房间不能重复开房）
 
 > 注意：开头会删库，跑之前确认里面没有要保留的数据。

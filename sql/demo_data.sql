@@ -39,12 +39,13 @@ INSERT INTO reservation (res_id, guest_id, type_id, arrive_date, leave_date, roo
 
 
 -- 3. 入住单（4 条在住 + 1 条已退房）
-INSERT INTO check_in (checkin_id, guest_id, room_no, user_id, checkin_time, expect_leave, actual_leave, deposit, ci_status) VALUES
-(1, 1, '302', 2, '2026-11-14 14:20:00', '2026-11-17', NULL,                  500.00,  '在住'),
-(2, 2, '304', 2, '2026-11-15 09:10:00', '2026-11-16', NULL,                  300.00,  '在住'),
-(3, 5, '501', 3, '2026-11-12 18:00:00', '2026-11-15', NULL,                  800.00,  '在住'),
-(4, 8, '802', 3, '2026-11-13 20:30:00', '2026-11-20', NULL,                  1000.00, '在住'),
-(5, 3, '303', 2, '2026-11-08 15:00:00', '2026-11-10', '2026-11-10 11:30:00', 400.00,  '已退房');
+--    room_price 是开房时的房价：按各房间所属房型当时的价格填
+INSERT INTO check_in (checkin_id, guest_id, room_no, user_id, checkin_time, expect_leave, actual_leave, deposit, ci_status, room_price) VALUES
+(1, 1, '302', 2, '2026-11-14 14:20:00', '2026-11-17', NULL,                  500.00,  '在住', 288.00),
+(2, 2, '304', 2, '2026-11-15 09:10:00', '2026-11-16', NULL,                  300.00,  '在住', 328.00),
+(3, 5, '501', 3, '2026-11-12 18:00:00', '2026-11-15', NULL,                  800.00,  '在住', 358.00),
+(4, 8, '802', 3, '2026-11-13 20:30:00', '2026-11-20', NULL,                  1000.00, '在住', 688.00),
+(5, 3, '303', 2, '2026-11-08 15:00:00', '2026-11-10', '2026-11-10 11:30:00', 400.00,  '已退房', 288.00);
 
 
 -- 4. 消费明细（8 笔）
@@ -74,10 +75,10 @@ FROM room GROUP BY room_status ORDER BY 间数 DESC;
 -- ------------------------------------------------------------
 -- 可选测试（都会改数据，默认注释掉）
 -- 1) 重复开房：应被触发器 trg_checkin_no_double 拒绝
--- INSERT INTO check_in (guest_id, room_no, user_id, expect_leave, deposit)
--- VALUES (2, '302', 2, '2026-11-20', 500.00);
+-- INSERT INTO check_in (guest_id, room_no, user_id, expect_leave, deposit, room_price)
+-- VALUES (2, '302', 2, '2026-11-20', 500.00, 288.00);
 --
--- 2) 退房结算：应返回结算消息，并把房间改成「待清扫」
--- CALL sp_checkout(3, @msg);
--- SELECT @msg;
+-- 2) 退房结算：应分别返回晚数、房费、消费、合计、押金、差额，并把房间改成「待清扫」
+-- CALL sp_checkout(3, @nights, @room_fee, @charges, @total, @deposit, @balance, @msg);
+-- SELECT @nights, @room_fee, @charges, @total, @deposit, @balance, @msg;
 -- ------------------------------------------------------------

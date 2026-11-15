@@ -26,6 +26,7 @@ hotel-manage/
 ├── docs/
 │   ├── architecture.md   系统架构：分层、依赖方向、层间约定
 │   ├── domain.md         领域模型：对象、规则、状态流转
+│   ├── database.md       数据库结构：表、字段、约束、视图、存储过程、触发器
 │   ├── files.md          每个文件的作用与调用关系
 │   └── .env.example      连接串模板
 ├── pyproject.toml        依赖声明
@@ -94,7 +95,7 @@ uv run pytest
 |---|---|
 | 表 | room_type、room、guest、sys_user、reservation、check_in、charge |
 | 视图 | v_room_status、v_occupancy、v_revenue |
-| 存储过程 | sp_checkout（退房结算，事务 + 回滚） |
+| 存储过程 | sp_checkout（退房结算，事务 + 回滚，各项金额分别返回） |
 | 触发器 | trg_checkin_no_double（禁止同一房间重复开房） |
 
 ## 演示账号
@@ -105,12 +106,13 @@ uv run pytest
 | front01 | 123456 | 前台 |
 | front02 | 123456 | 前台 |
 
-账号来自 `sql/default_data.sql`，首次初始化后即可使用。
+账号来自 `sql/default_data.sql`，首次初始化后即可使用。数据库里存的是密码的哈希值，不是上表中的明文。
 
 ## 文档
 
 - [系统架构](docs/architecture.md)：分层、依赖方向、一次请求的完整过程、层间约定
 - [领域模型](docs/domain.md)：业务对象、规则、状态流转图
+- [数据库结构](docs/database.md)：E-R 图、每张表的字段与约束、视图、存储过程、触发器
 - [文件说明](docs/files.md)：每个文件的职责、调用关系、常见修改位置
 - PowerDesigner 概念模型：`.local/宾馆客房管理系统.cdm`（本地资料，未纳入仓库）
 
