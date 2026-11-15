@@ -12,8 +12,9 @@
     initial.sql -> default_data.sql ->（可选）demo_data.sql
 
 说明：
+    - 连接信息直接复用 app/config.py（.env 或默认值），不再单独维护一份；
     - 密码通过环境变量 MYSQL_PWD 传给 mysql 客户端，不写在命令行里；
-    - DB_NAME 只用于执行后的自检统计，要和 initial.sql 里的库名保持一致。
+    - 库名从 initial.sql 里解析，并与 DATABASE_URL 里的库名核对。
 """
 
 from __future__ import annotations
@@ -21,6 +22,7 @@ from __future__ import annotations
 import argparse
 import getpass
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -29,7 +31,9 @@ from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SQL_DIR = PROJECT_ROOT / "sql"
-DB_NAME = "hotel_manage"
+
+sys.path.insert(0, str(PROJECT_ROOT / "app"))
+from config import db_settings  # noqa: E402  （先设置 sys.path 再导入）
 
 # 本机常见的 mysql.exe 位置；也可以用环境变量 MYSQL_BIN 指定
 MYSQL_CANDIDATES = [
@@ -42,6 +46,20 @@ PLAN = [
     ("default_data.sql", "默认数据：房型、客房、操作员", True),
     ("demo_data.sql", "演练数据：客人、预订、入住单、消费", False),
 ]
+
+
+def db_name_from_initial() -> str | None:
+    """从 initial.sql 的 CREATE DATABASE 语句里取出库名。"""
+    path = SQL_DIR / "initial.sql"
+    if not path.is_file():
+        return None
+    text = path.read_text(encoding="utf-8")
+    match = re.search(
+        r"CREATE\s+DATABASE\s+(?:IF\s+NOT\s+EXISTS\s+)?`?([A-Za-z0-9_]+)`?",
+        text,
+        re.IGNORECASE,
+    )
+    return match.group(1) if match else None
 
 
 def decode(raw: bytes) -> str:
@@ -142,15 +160,32 @@ def main() -> int:
     print("宾馆客房管理系统 · 数据库初始化")
     print("=" * 56)
 
+    settings = db_settings()
+    sql_db = db_name_from_initial()
+    if sql_db and sql_db != settings["database"]:
+        raise SystemExit(
+            f"配置不一致：DATABASE_URL 指向 {settings['database']}，"
+            f"但 initial.sql 建的是 {sql_db}。\n"
+            "请把 .env（或 app/config.py 的默认值）里的库名改成一致。"
+        )
+    target_db = sql_db or settings["database"]
+
     mysql = find_mysql()
     print(f"mysql 客户端：{mysql}")
     print(f"SQL 目录    ：{SQL_DIR}")
+    print(
+        f"连接配置    ：{settings['user']}@{settings['host']}:{settings['port']}"
+        f"/{settings['database']}（来自 app/config.py）"
+    )
     print()
 
-    host = args.host or ask("MySQL 主机", "127.0.0.1")
-    port = args.port or ask("MySQL 端口", "3306")
-    user = args.user or ask("MySQL 账号", "root")
-    password = ask("MySQL 密码（直接回车表示空密码）", secret=True)
+    host = args.host or ask("MySQL 主机", settings["host"])
+    port = args.port or ask("MySQL 端口", str(settings["port"]))
+    user = args.user or ask("MySQL 账号", settings["user"])
+    password = (
+        ask("MySQL 密码（回车使用 DATABASE_URL 里的密码）", secret=True)
+        or settings["password"]
+    )
 
     conn = (host, port, user, password)
 
@@ -177,7 +212,7 @@ def main() -> int:
     print("\n将执行：")
     for name in files:
         print(f"    - {name}")
-    print(f"\n目标库名：{DB_NAME}（由 initial.sql 决定）")
+    print(f"\n目标库名：{target_db}（与 initial.sql、DATABASE_URL 一致）")
 
     if not args.dry_run and not args.yes:
         print("\n注意：initial.sql 开头会 DROP 并重建数据库，库里原有数据会丢失。")
@@ -201,7 +236,7 @@ def main() -> int:
         *conn,
         sql=(
             "SELECT TABLE_TYPE, COUNT(*) FROM information_schema.TABLES "
-            f"WHERE TABLE_SCHEMA = '{DB_NAME}' GROUP BY TABLE_TYPE;"
+            f"WHERE TABLE_SCHEMA = '{target_db}' GROUP BY TABLE_TYPE;"
         ),
     )
     if check.returncode != 0:
@@ -210,15 +245,14 @@ def main() -> int:
 
     lines = [line for line in decode(check.stdout).splitlines() if line.strip()]
     if not lines:
-        print(f"    库 {DB_NAME} 里没有找到对象，检查 initial.sql 里的库名是否一致。")
+        print(f"    库 {target_db} 里没有找到对象，检查 initial.sql 里的库名是否一致。")
         return 0
     for line in lines:
         kind, count = line.split("\t")
         print(f"    {kind}: {count}")
 
     print("\n下一步：")
-    print("    1. 在应用配置里填 DATABASE_URL，账号/库名要和这次建出来的一致")
-    print("    2. 启动应用")
+    print("    启动应用即可，连接信息已经和 app/config.py 对齐")
     return 0
 
 

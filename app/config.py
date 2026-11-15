@@ -1,10 +1,11 @@
 """数据库连接配置。
 
-连接信息统一放在项目根目录的 .env 里（不提交 git），格式：
+课程设计本机环境，默认连接串直接写在这里，开箱即用：
 
-    DATABASE_URL=mysql+pymysql://用户名:密码@主机:端口/库名?charset=utf8mb4
+    mysql+pymysql://root:383838@127.0.0.1:3306/hotel_manage?charset=utf8mb4
 
-.env 不存在时，也可以直接用同名环境变量覆盖。
+换机器、换账号时，复制 .env.example 为 .env 覆盖，或设置环境变量
+DATABASE_URL。优先级：环境变量 > .env > 下面的默认值。
 """
 
 import os
@@ -12,6 +13,10 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlparse
 
 ENV_FILE = Path(__file__).resolve().parents[1] / ".env"
+
+DEFAULT_DATABASE_URL = (
+    "mysql+pymysql://root:383838@127.0.0.1:3306/hotel_manage?charset=utf8mb4"
+)
 
 
 def _load_env(path=ENV_FILE):
@@ -28,15 +33,14 @@ def _load_env(path=ENV_FILE):
 
 _load_env()
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
+DATABASE_URL = os.environ.get("DATABASE_URL", DEFAULT_DATABASE_URL).strip()
 
 
 def db_settings():
     """把 DATABASE_URL 解析成 pymysql.connect() 需要的参数。"""
     if not DATABASE_URL:
         raise RuntimeError(
-            "没有找到 DATABASE_URL。请把项目根目录的 .env.example 复制为 .env，"
-            "填好 MySQL 连接串后再启动。"
+            "DATABASE_URL 为空。请检查 .env 或环境变量里的连接串。"
         )
 
     url = urlparse(DATABASE_URL)
