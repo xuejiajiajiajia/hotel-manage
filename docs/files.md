@@ -19,19 +19,22 @@ docs/       文档
 
 每一行是一个功能从界面到数据库依次经过的地方。后端的路径省略了开头的 `app/`，前端的省略了 `frontend/src/`。
 
+- “前端”一列只写页面和组件。每个功能在前端都先经过 `frontend/src/api/` 下对应的一个文件发请求（`auth.js`、`rooms.js`、`roomTypes.js`、`guests.js`、`users.js`、`availability.js`、`reservations.js`、`stays.js`、`reports.js`、`clock.js`），不逐行重复。
+- 前后端都有 `api/` 目录，文件名只差扩展名：`.js` 的在前端，`.py` 的在后端。
+
 | 功能 | 前端 | 接口 | 用例 | 领域规则 | 数据访问与数据库对象 |
 |---|---|---|---|---|---|
-| 登录、改密码 | `views/LoginView.vue`、`stores/auth.js`、`components/ChangePasswordDialog.vue` | `api/auth.py` | `application/auth.py` | `domain/user.py` | `mysql/user_repo.py`、`infrastructure/security.py`；表 `sys_user` |
-| 首页房态 | `views/DashboardView.vue` | `api/rooms.py` | `application/rooms.py` | 无，只读查询 | `mysql/queries.py`；视图 `v_room_status`、`v_occupancy` |
+| 登录、改密码 | `views/LoginView.vue`、`stores/auth.js`、`components/ChangePasswordDialog.vue`；`router/index.js` 拦截未登录的访问；“修改密码”“退出登录”的入口在 `layouts/MainLayout.vue` | `api/auth.py` | `application/auth.py` | `domain/user.py` | `mysql/user_repo.py`、`infrastructure/security.py`；表 `sys_user` |
+| 首页房态，清扫完成、报修、修好 | `views/DashboardView.vue`（房态操作也在这里，不在客房管理页） | `api/rooms.py` | `application/rooms.py` | 无，只读查询 | `mysql/queries.py`；视图 `v_room_status`、`v_occupancy` |
 | 房量查询 | `views/AvailabilityView.vue` | `api/availability.py` | `application/availability.py` | `domain/availability.py` | `mysql/room_repo.py`、`reservation_repo.py`、`stay_repo.py` |
-| 新建、修改预订 | `views/ReservationsView.vue` | `api/reservations.py` | `application/reservations.py` | `domain/reservation.py`、`availability.py` | `mysql/reservation_repo.py`；表 `reservation` |
+| 新建、修改、取消预订，标记未到 | `views/ReservationsView.vue`、`components/GuestPicker.vue`（选订房人，可现场新建客人） | `api/reservations.py` | `application/reservations.py` | `domain/reservation.py`、`availability.py` | `mysql/reservation_repo.py`；表 `reservation` |
 | 预订客人入住 | `components/ReservationCheckInDialog.vue` | `api/reservations.py` | `application/reservations.py` 的 `check_in` | `domain/front_desk.py`、`reservation.py`、`room.py`、`stay.py` | `mysql/room_repo.py`、`reservation_repo.py`、`stay_repo.py`；触发器 `trg_checkin_no_double` |
-| 散客开房 | `components/OpenRoomDialog.vue` | `api/stays.py` | `application/stays.py` 的 `open_room` | `domain/front_desk.py`、`room.py`、`stay.py` | `mysql/room_repo.py`、`stay_repo.py`；表 `check_in` |
-| 记消费、续住、补押金 | `views/StayDetailView.vue` | `api/stays.py` | `application/stays.py` | `domain/stay.py`、`front_desk.py` | `mysql/stay_repo.py`；表 `check_in`、`charge` |
+| 散客开房 | `components/OpenRoomDialog.vue`，由 `views/DashboardView.vue` 和 `views/StaysView.vue` 打开；用到 `components/GuestPicker.vue` | `api/stays.py` | `application/stays.py` 的 `open_room` | `domain/front_desk.py`、`room.py`、`stay.py` | `mysql/room_repo.py`、`stay_repo.py`；表 `check_in` |
+| 记消费、续住、补押金 | `views/StayDetailView.vue`；入住单列表在 `views/StaysView.vue` | `api/stays.py` | `application/stays.py` | `domain/stay.py`、`front_desk.py` | `mysql/stay_repo.py`；表 `check_in`、`charge` |
 | 账单、退房 | `views/StayDetailView.vue`、`components/BillCard.vue` | `api/stays.py` | `application/stays.py` 的 `bill`、`check_out` | `domain/stay.py`、`values.py` 里的 `Bill`、`room.py` | `mysql/stay_repo.py`、`room_repo.py` |
 | 营收报表 | `views/RevenueView.vue` | `api/reports.py` | `application/reports.py` | 在住预计收入用 `domain/stay.py` 的账单规则 | `mysql/queries.py`；视图 `v_revenue` |
-| 客人、客房、房型、操作员的维护 | `views/GuestsView.vue`、`RoomsView.vue`、`UsersView.vue` | `api/guests.py`、`rooms.py`、`room_types.py`、`users.py` | `application/guests.py`、`rooms.py`、`users.py` | `domain/guest.py`、`room.py`、`room_type.py`、`user.py` | `mysql/` 下对应的仓储；外键阻止删除被引用的记录 |
-| 推演 | `components/SimBar.vue`、`sim.js`、`clock.js` | `api/sandbox.py`、`api/context.py` | 接口定义在 `application/sandbox.py` | 无 | `infrastructure/sandbox.py`、`clock.py`、`db.py`；推演库里的 `sim_clock` 表 |
+| 客人、客房、房型、操作员的维护 | `views/GuestsView.vue`、`RoomsView.vue`（客房和房型是它的两个标签页）、`UsersView.vue`；`components/GuestFormDialog.vue` 是客人的表单，开房和预订时也复用 | `api/guests.py`、`rooms.py`、`room_types.py`、`users.py` | `application/guests.py`、`rooms.py`、`users.py` | `domain/guest.py`、`room.py`、`room_type.py`、`user.py` | `mysql/` 下对应的仓储；外键阻止删除被引用的记录 |
+| 推演 | `layouts/MainLayout.vue`（顶栏时钟和“进入推演”）、`components/SimBar.vue`、`sim.js`、`clock.js`；`api/http.js` 加 `X-Mode`、处理推演库不存在 | `api/sandbox.py`、`api/context.py` | 接口定义在 `application/sandbox.py` | 无 | `infrastructure/sandbox.py`、`clock.py`、`db.py`；推演库里的 `sim_clock` 表 |
 | 当前时间 | `clock.js`、`api/http.js` 读 `X-Now` | `api/clock.py`、`api/__init__.py` 写 `X-Now` | `application/clock.py` | 领域层只接收时间参数 | `infrastructure/clock.py` |
 | 出错提示 | `utils/feedback.js`、`api/http.js` | `api/errors.py` | `application/errors.py` | `domain/errors.py` | `infrastructure/errors.py` 把数据库报错翻译成业务异常 |
 | 权限 | `router/index.js` 只隐藏菜单 | `api/context.py` 的两个装饰器 | 不判断 | `domain/user.py` 的 `require_admin` | — |
@@ -101,7 +104,7 @@ docs/       文档
 | `src/components/` | 共用组件：开房、预订入住、客人表单与选择、账单、改密码、推演通栏 |
 | `src/layouts/`、`src/router/`、`src/stores/` | 侧栏加顶栏的布局；路由与角色守卫；当前登录的操作员 |
 | `src/clock.js`、`src/sim.js` | 全局时钟与模式；进入、退出推演和对推演库的操作 |
-| `src/utils/` | 日期、金额格式、统一的出错提示 |
+| `src/utils/` | 日期（`date.js` 的 `today()` 取的是后端时间）、金额格式、统一的出错提示 |
 
 详见 [frontend.md](frontend.md)。
 
