@@ -56,19 +56,18 @@ copy docs\.env.example .env
 python tools\init_db.py
 ```
 
-会依次执行 `initial.sql` → `default_data.sql`，执行完打印表、视图数量。
+依次执行 `initial.sql` → `default_data.sql`，最后自检表、视图、存储过程、触发器的数量。连接信息用配置里的，连得上就不会提问；密码不对时会当场问，并可以存进 `.env`。
 
-想要界面里有演示数据，加 `--seed`：
+| 命令 | 作用 |
+|---|---|
+| `python tools\init_db.py --seed` | 顺带导入演练数据（`--no-seed` 则不导入也不问） |
+| `python tools\init_db.py --status` | 只看库里现在有哪些对象、每张表多少行，不改任何东西 |
+| `python tools\init_db.py --dry-run` | 只检查连接和文件，列出将要做的事 |
+| `python tools\init_db.py --seed -y` | 库已存在也不确认，直接重建（适合脚本里调用） |
+| `python tools\init_db.py -i` | 逐项询问主机、端口、账号、密码 |
 
-```bat
-python tools\init_db.py --seed
-```
-
-只想检查连接和文件、不动数据库，加 `--dry-run`。
-
-在脚本或管道里调用（没有控制台）时不会提问，连接信息直接用配置值；这种情况下要重建库必须加 `--yes`。也可以用 `--no-input` 强制不提问。
-
-> `initial.sql` 开头是 `DROP DATABASE`，重复执行会把库清空重建。
+> 库已存在时，工具会先列出将被清空的数据，输入 `yes` 才会删掉重建。库不存在则直接新建。
+> 在脚本或管道里调用（没有终端）时不会提问，此时要重建已有的库必须加 `-y`。
 
 ### 3. 启动应用
 
@@ -104,4 +103,4 @@ python tools\init_db.py --seed
 |---|---|
 | MySQL | 8.0.46，`127.0.0.1:3306` |
 | Python | 3.13（Anaconda），依赖 Flask 3.1.2、PyMySQL 2.2.8 |
-| mysql 客户端 | 默认找 `D:\MYSQL\MySQL_Server_8.0\bin\mysql.exe`，也可用 `MYSQL_BIN` 指定 |
+| mysql 客户端 | 自动查找：`MYSQL_BIN` 环境变量（可写在 `.env`）→ PATH → 常见安装目录 |

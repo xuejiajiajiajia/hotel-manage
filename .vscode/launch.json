@@ -11,11 +11,11 @@
       "cwd": "${workspaceFolder}"
     },
     {
-      "name": "检查数据库连接（不改数据）",
+      "name": "查看数据库状态（不改数据）",
       "type": "debugpy",
       "request": "launch",
       "program": "${workspaceFolder}/tools/init_db.py",
-      "args": ["--dry-run"],
+      "args": ["--status"],
       "console": "integratedTerminal",
       "cwd": "${workspaceFolder}"
     }
