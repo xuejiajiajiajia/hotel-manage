@@ -24,6 +24,7 @@
 | `sql/demo_data.sql` | 演练数据：客人、预订、入住单、消费 | 初始化工具、DBeaver | ✅ |
 | `tools/init_db.py` | 登录 MySQL，按顺序执行上面的 SQL，最后自检 | 人 | ✅ |
 | `tools/sandbox.py` | 推演库的命令行工具：创建、拨时间、查看、丢弃 | 人 | ✅ |
+| `tools/start.py` | 一键启动：检查环境（依赖、MySQL、数据库、演练数据、端口），同时启动后端和前端并打开浏览器，Ctrl+C 一起停 | 人 | ✅ |
 | `app/application/` | 应用层：用例（登录、操作员、房型与客房、客人、可用性、预订、入住单、报表），以及时钟、查询、推演管理的接口 | API 层 | ✅ |
 | `app/container.py` | 把基础设施层的实现交给用例，并为每次请求统一发放一个数据库连接 | API 层、测试 | ✅ |
 | `app/app.py` | 入口：创建 Flask 应用并注册 API；`python app/app.py` 在 5000 端口启动 | 人 | ✅ |
@@ -121,7 +122,7 @@ app/config.py 里的默认值 ───────────────┘  
 
 1. 复制 `docs/.env.example` 到项目根目录，改名 `.env`（默认值能用时这步可跳过）
 2. `python tools/init_db.py`
-3. `python app/app.py` 启动后端
+3. `python tools/start.py` 启动后端和前端（也可以分开启动：`python app/app.py`，以及在 `frontend/` 里 `npm run dev`）
 
 ## 常见修改
 

@@ -32,7 +32,8 @@ hotel-manage/
 │   └── demo_data.sql     演练数据：客人、预订、入住、消费（可选）
 ├── tools/
 │   ├── init_db.py        初始化工具：登录 MySQL 并按顺序执行 SQL
-│   └── sandbox.py        推演库工具：创建、拨时间、查看、丢弃
+│   ├── sandbox.py        推演库工具：创建、拨时间、查看、丢弃
+│   └── start.py          一键启动：检查环境，同时启动后端和前端
 ├── tests/
 │   ├── domain/           领域层单元测试，不需要数据库
 │   ├── infrastructure/   基础设施层集成测试，需要 MySQL
@@ -95,6 +96,25 @@ python tools\init_db.py
 > 在脚本或管道里调用（没有终端）时不会提问，此时要重建已有的库必须加 `-y`。
 
 ### 3. 启动应用
+
+```bat
+uv run python tools\start.py
+```
+
+一条命令完成全部事情：先检查环境，再同时启动后端和前端，就绪后自动打开浏览器；按一次 Ctrl+C 两个一起停。用下文的演示账号登录。
+
+启动前会检查后端依赖、MySQL 能否连接、数据库是否已初始化、演练数据是不是当天导入的、Node.js 和前端依赖、5000 和 5173 两个端口是否空闲。哪一项不对，会用一句话说明该运行什么命令；前端依赖没装时自动 `npm install`。它不会删库或重建数据库。
+
+| 命令 | 作用 |
+|---|---|
+| `uv run python tools\start.py --check` | 只检查环境，不启动，也不安装任何东西 |
+| `uv run python tools\start.py --no-browser` | 启动但不自动打开浏览器 |
+
+> 演练数据的日期是相对导入那天的。隔了几天之后“今日抵店”“超期未退”这些状态会对不上，演示前用 `python tools\init_db.py --seed -y` 重新导入（会清空现有数据）。
+
+**分开启动**
+
+需要单独调试某一边时，也可以各开一个终端手动启动：
 
 ```bat
 uv run python app\app.py
