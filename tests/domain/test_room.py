@@ -27,6 +27,14 @@ def test_only_vacant_room_can_be_occupied(status):
     assert r.status is status
 
 
+def test_ensure_can_occupy_checks_without_changing():
+    r = room()
+    r.ensure_can_occupy()
+    assert r.status is RoomStatus.VACANT
+    with pytest.raises(RoomNotAvailable):
+        room(RoomStatus.DIRTY).ensure_can_occupy()
+
+
 def test_illegal_transitions_are_rejected():
     with pytest.raises(InvalidState):
         room(RoomStatus.VACANT).vacate()

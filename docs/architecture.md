@@ -9,7 +9,7 @@
 | 部分 | 目录 | 状态 |
 |---|---|---|
 | 数据库 | `sql/` | 已完成（表结构待按领域模型调整，见文末） |
-| 领域层 | `app/domain/` | 已完成，102 个单元测试 |
+| 领域层 | `app/domain/` | 已完成，140 个单元测试 |
 | 基础设施层 | `app/infrastructure/` | 未开始 |
 | 应用层 | `app/application/` | 未开始 |
 | API 层 | `app/api/` | 未开始 |
@@ -43,7 +43,7 @@ flowchart TB
 
 这样做的好处：
 
-- 业务规则可以脱离数据库测试。领域层的 102 个测试 0.2 秒跑完，不需要启动 MySQL。
+- 业务规则可以脱离数据库测试。领域层的 140 个测试 0.2 秒跑完，不需要启动 MySQL。
 - 换数据库、换 Web 框架都不用改业务规则。
 - 每条业务规则只有一个地方可找。
 
@@ -93,11 +93,11 @@ sequenceDiagram
     API->>UC: execute(guest_id, room_no, operator_id, ...)
     activate UC
     Note over UC: 开始事务
-    UC->>R: rooms.get(room_no)
-    R-->>UC: Room
-    UC->>D: room.occupy()
-    Note over D: 不是空闲就抛 RoomNotAvailable
-    UC->>D: Stay.open(..., room_price=当前房价)
+    UC->>R: rooms.get(room_no)、room_types.get(type_id)
+    R-->>UC: Room、RoomType
+    UC->>D: front_desk.open_room(room, room_type, ...)
+    Note over D: 房间不是空闲抛 RoomNotAvailable<br/>会占掉别人订好的房抛 NoAvailability<br/>都通过后：房间改为已入住，建入住单并记下房价
+    D-->>UC: Stay
     UC->>R: rooms.save(room)、stays.add(stay)
     Note over UC: 提交事务
     UC-->>API: stay_id
@@ -187,7 +187,7 @@ API 层 → 查询接口（定义在应用层）→ MySQL 实现（直接查视�
 |---|---|
 | `check_in` 增加 `room_price` | 开房时记下当时的房价。现在房费按房型的当前价格计算，房型一调价，在住客人的房费和历史营收都会跟着变 |
 | `check_in` 增加可空的 `res_id` 外键 | 记录入住单来自哪张预订单 |
-| `reservation` 增加 `opened_count` | 预订单记录已开出的间数，用来计算还留着几间房 |
+| `reservation` 增加 `opened_count` | 记录办理入住时实际开出的间数 |
 | `room.room_status`、`reservation.res_status` 增加 CHECK 约束 | 现在可以写入任意字符串 |
 | `guest.member_level` 增加 CHECK 约束 | 同上，取值为 普通 / 银卡 / 金卡 |
 | `sys_user.password` 加长并改存哈希 | 现在是明文，长度也放不下哈希值 |

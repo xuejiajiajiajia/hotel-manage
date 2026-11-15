@@ -24,6 +24,13 @@
 | 客人 `Guest`    | `guest.py`     | 客人档案       |
 | 操作员 `User`   | `user.py`      | 登录账号与角色 |
 
+**领域服务**：规则要同时看多个聚合，放在哪一个里都不合适。
+
+| 服务 | 文件 | 负责的规则 |
+|---|---|---|
+| 可用性 `Availability` | `availability.py` | 某房型在某段日期还剩几间可以卖 |
+| 前台 `FrontDesk` | `front_desk.py` | 开房、预订客人入住、续住，保证不占用被预订的房 |
+
 聚合之间只通过编号互相引用，不直接持有对方的对象：
 
 ```mermaid
@@ -67,7 +74,8 @@ stateDiagram-v2
 
 | 方法                                | 作用                                       | 不满足条件时                          |
 | ----------------------------------- | ------------------------------------------ | ------------------------------------- |
-| `occupy()`                        | 开房，只有空闲的房间可以                   | `RoomNotAvailable`                  |
+| `ensure_can_occupy()` | 检查能否开房，不改任何东西 | `RoomNotAvailable` |
+| `occupy()` | 开房，只有空闲的房间可以 | `RoomNotAvailable` |
 | `vacate()`                        | 客人退房，房间转为待清扫                   | `InvalidState`                      |
 | `mark_clean()`                    | 清扫完成，恢复空闲                         | `InvalidState`                      |
 | `start_maintenance(note)`         | 报修。有客人在住的房间不能停用             | `InvalidState`                      |
@@ -93,26 +101,35 @@ stateDiagram-v2
     state "已取消" as cancelled
     state "未到" as no_show
     [*] --> booked: book
-    booked --> checked_in: register_room_opened 到店开房
+    booked --> checked_in: check_in 到店办理入住
     booked --> cancelled: cancel
     booked --> no_show: mark_no_show
-    checked_in --> checked_in: 订了多间时继续开房
+    checked_in --> [*]
+    cancelled --> [*]
+    no_show --> [*]
 ```
 
-| 方法                                           | 作用                 | 规则                                               |
-| ---------------------------------------------- | -------------------- | -------------------------------------------------- |
-| `Reservation.book(...)`                      | 新建预订             | 抵店日不能早于今天；间数至少为 1                   |
-| `cancel()`                                   | 取消                 | 只有「已预订」可以                                 |
-| `mark_no_show(today)`                        | 标记客人未到         | 只有「已预订」可以；抵店日当天起才能标记           |
-| `register_room_opened(today)` | 凭这张预订开了一间房，已开间数加 1 | 今天必须在住店日期内；已开间数不能超过预订间数 |
-| `release_unopened_rooms()` | 放弃还没开的房间，返回放掉的间数 | 只有「已入住」可以（至少已开出一间） |
-| `reschedule(period, room_count, today)`      | 改日期或间数         | 只有「已预订」可以；改完后是否还有房由调用方再查   |
+已入住、已取消、未到都是终点，到了就不再变化。
 
-说明：
+| 方法 | 作用 | 规则 |
+|---|---|---|
+| `Reservation.book(...)` | 新建预订 | 抵店日不能早于今天；间数至少为 1 |
+| `cancel()` | 取消 | 只有「已预订」可以 |
+| `mark_no_show(today)` | 标记客人未到 | 只有「已预订」可以；抵店日当天起才能标记 |
+| `ensure_can_check_in(today, rooms_taken)` | 检查今天能否凭它开这么多间，不改任何东西 | 只有「已预订」可以；今天必须在住店日期内；间数在 1 和预订间数之间 |
+| `check_in(today, rooms_taken)` | 客人到店，一次开出 `rooms_taken` 间，返回被释放的间数 | 同上 |
+| `reschedule(period, room_count, today)` | 改日期或间数 | 只有「已预订」可以；改完后是否还有房由调用方再查 |
 
-- 订了多间时可以分几次开房。第一次开房后状态变为「已入住」，开满为止。预订单用 `opened_count` 记录已经开出的间数。
-- `held_rooms`：这张单现在还为客人留着几间房。「已预订」时是全部间数；「已入住」时是预订间数减去已开间数，已开出的由入住单占着，不重复计算；「已取消」「未到」为 0。
+### 入住一次办完
+
+客人到店时说好这次要开几间，一起开出。订了 3 间只要 2 间，多出的 1 间当场释放，这张预订单到此结束，**不能再凭它开房**。客人之后想再加房，按散客处理。
+
+这样设计是为了不留下“开到一半”的状态：如果允许分几次开，没开的房间要么一直占着卖不出去，要么需要有人记得手动放弃。
+
+- `room_count` 保留当初预订的间数，`opened_count` 记录实际开出的间数。
+- `held_rooms`：这张单现在还为客人留着几间房。只有「已预订」时留房，数量是 `room_count`；其他状态都是 0。
 - “还有没有房”需要同时看其他预订和在住客人，单张预订单判断不了，由[可用性服务](#可用性-availability)负责。
+- 具体开哪几间房、建入住单，由[前台服务](#前台-frontdesk)编排。
 
 ## 入住单 Stay
 
@@ -223,16 +240,52 @@ stateDiagram-v2
 一段日期的剩余 = 其中最紧张的那一晚的剩余
 ```
 
-| 方法                                                                | 作用                                          |
-| ------------------------------------------------------------------- | --------------------------------------------- |
-| `remaining(type_id, period, today, exclude_res_id=None)`          | 返回剩余间数                                  |
-| `ensure(type_id, period, room_count, today, exclude_res_id=None)` | 不够 `room_count` 间时抛 `NoAvailability` |
-
-`exclude_res_id` 用于修改某张预订时，不把它自己算进“已订”。
-
-结果可能为负数：房间转入维修后，已有的预订可能超出可售房数。
-
 **为什么逐晚计算**：两张互不重叠的预订可以先后用同一间房。例如共 2 间房，A 订 20 日一晚，B 订 22 日一晚，C 想住 20 日到 23 日。每一晚都只被占 1 间，C 订得下；如果把这段日期里碰到的预订全部相加，会得出剩余 0 间而错误地拒绝。
+
+每个方法只回答一个问题：
+
+| 方法 | 回答的问题 | 返回 |
+|---|---|---|
+| `nightly(type_id, period, today, exclude_res_id=None)` | 这个房型每一晚的房量是多少 | `NightAvailability` 列表，按日期排列 |
+| `remaining(type_id, period, today, exclude_res_id=None)` | 这个房型这段日期还能卖几间 | 整数 |
+| `remaining_by_type(period, today)` | 所有房型这段日期各还能卖几间 | 字典：房型编号 → 间数 |
+| `ensure(type_id, period, room_count, today, exclude_res_id=None)` | 新建或修改预订：够不够 `room_count` 间 | 不够时抛 `NoAvailability` |
+| `ensure_can_open(type_id, period, room_count, today, reservation=None)` | 开房、续住：住进去会不会占掉别人订好的房 | 不够时抛 `NoAvailability` |
+
+`NightAvailability` 是某一晚的房量：`night`（日期）、`sellable`（可售）、`reserved`（预订留着的）、`occupied`（住着人的），以及由它们算出的 `remaining`。
+
+说明：
+
+- `exclude_res_id` 用于修改某张预订时，不把它自己算进“已订”。
+- 剩余间数可能为负：房间转入维修后，已有的预订可能超出可售房数。
+- 报错信息会指出是哪一晚不够，例如“该房型 2026-11-21 当晚只剩 0 间，不够 1 间”。
+- `ensure_can_open` 传入 `reservation` 时，预订日期之内的晚上不检查：客人用的是自己订下的房，只是从“预订留着”变成“住着人”。超出预订日期的那几晚没有人替他留房，仍然要有空余。
+
+## 前台 FrontDesk
+
+开房和续住都要同时改动几个聚合，而且都受同一条规则约束：**已经被预订占着的房，不能再分配给别人。**
+
+一间房现在空着，不等于可以开。标准间共 3 间、今天都空着，但明天起有预订订满了 3 间；今天来的散客要住 3 晚，开给他之后明天就少一间。把这条检查写进领域服务（`front_desk.py`），开房和续住就不可能绕过它。
+
+| 方法 | 作用 | 成功后 |
+|---|---|---|
+| `open_room(room, room_type, guest_id, operator_id, now, expect_leave, deposit)` | 散客开一间房 | 房间变为「已入住」；返回一张入住单 |
+| `check_in_reservation(reservation, rooms, room_type, operator_id, now, expect_leave=None, deposit=0, guest_ids=None)` | 预订客人到店，一次开出 `rooms` 里的所有房间 | 这些房间变为「已入住」；预订单变为「已入住」；返回每间一张入住单 |
+| `extend_stay(stay, room, expect_leave, today)` | 续住或提前离店 | 入住单的预计离店日被修改 |
+
+规则：
+
+- **散客开房**：房间必须空闲；住店的每一晚，该房型都至少还剩 1 间没被订走。
+- **预订客人入住**：
+  - 所选房间都必须空闲，且都是预订单订的房型；不能重复选同一间。
+  - 开的间数可以少于预订的间数，没用上的当场释放。
+  - `expect_leave` 不填就用预订的离店日。填了更晚的日期，超出预订的那几晚要有空余。
+  - `deposit` 是每间房的押金。`guest_ids` 依次是每间房登记的客人，不填则都登记在订房人名下。
+  - 只要有一间房不满足条件，整次入住都不办理。
+- **续住**：只检查新增的那几晚，之前的晚上这位客人本来就占着。提前离店不需要检查。
+- 新建的入住单会记下房型此刻的价格（[房价快照](#房价快照)）。
+
+这个服务只修改传进来的对象，不负责保存；保存由应用层的用例在同一个事务里完成。**所有检查都在修改之前做完**，一旦抛出异常，传进来的对象都保持原样。
 
 ## 仓储接口
 
@@ -279,13 +332,16 @@ stateDiagram-v2
 uv run pytest
 ```
 
-测试在 `tests/domain/`，共 102 个，不需要数据库。可用性服务的测试用内存里的假仓储代替 MySQL。
+测试在 `tests/domain/`，共 140 个，不需要数据库。涉及仓储的测试用 `fakes.py` 里的内存假仓储代替 MySQL。
 
-| 文件                       | 覆盖                                           |
-| -------------------------- | ---------------------------------------------- |
+| 文件 | 覆盖 |
+|---|---|
 | `test_values.py` | 金额规整、住店日期、逐晚遍历、重叠判断、晚数、账单 |
-| `test_room.py`           | 房态流转的合法与非法路径、资料校验             |
-| `test_reservation.py` | 预订的状态流转、分次开房与留房间数、放弃未开房间、改期 |
-| `test_stay.py`           | 开房、消费、续住、押金、账单预览、退房后冻结   |
-| `test_reference_data.py` | 房型、客人、操作员的校验与修改                 |
-| `test_availability.py` | 维修房、逐晚计算、最紧张的一晚、部分开房后继续留房、在住客人、超期未走、排除自身 |
+| `test_room.py` | 房态流转的合法与非法路径、资料校验 |
+| `test_reservation.py` | 预订的状态流转、一次办完入住、少开时释放其余、改期 |
+| `test_stay.py` | 开房、消费、续住、押金、账单预览、退房后冻结 |
+| `test_reference_data.py` | 房型、客人、操作员的校验与修改 |
+| `test_availability.py` | 维修房、逐晚计算、最紧张的一晚、逐晚明细、各房型一览、在住客人、超期未走、开房检查 |
+| `test_front_desk.py` | 散客开房、预订客人一次开多间、释放的房可再卖、失败时对象不变、续住 |
+| `fakes.py` | 内存假仓储和造测试数据的函数 |
+

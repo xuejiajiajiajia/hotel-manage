@@ -13,5 +13,6 @@
     guest.py         客人（参考数据）
     user.py          操作员（参考数据）
     repositories.py  仓储接口，由 infrastructure 实现
-    availability.py  领域服务：某房型在某段日期还有没有房
+    availability.py  领域服务：某房型在某段日期还剩几间可以卖
+    front_desk.py    领域服务：开房、预订客人入住、续住
 """

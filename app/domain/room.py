@@ -41,12 +41,16 @@ class Room:
 
     # ---- 房态流转 ----
 
-    def occupy(self) -> None:
-        """开房。只有空闲的房间能开。"""
+    def ensure_can_occupy(self) -> None:
+        """这间房现在能不能开。只检查，不改任何东西。"""
         if self.status is not RoomStatus.VACANT:
             raise RoomNotAvailable(
                 f"房间 {self.room_no} 当前为「{self.status.value}」，不能开房"
             )
+
+    def occupy(self) -> None:
+        """开房。只有空闲的房间能开。"""
+        self.ensure_can_occupy()
         self.status = RoomStatus.OCCUPIED
 
     def vacate(self) -> None:
