@@ -26,6 +26,7 @@ hotel-manage/
 ├── docs/
 │   ├── architecture.md   系统架构：分层、依赖方向、层间约定
 │   ├── domain.md         领域模型：对象、规则、状态流转
+│   ├── database.md       数据库结构：表、字段、约束、视图、存储过程、触发器
 │   ├── files.md          每个文件的作用与调用关系
 │   └── .env.example      连接串模板
 ├── pyproject.toml        依赖声明
@@ -111,6 +112,7 @@ uv run pytest
 
 - [系统架构](docs/architecture.md)：分层、依赖方向、一次请求的完整过程、层间约定
 - [领域模型](docs/domain.md)：业务对象、规则、状态流转图
+- [数据库结构](docs/database.md)：E-R 图、每张表的字段与约束、视图、存储过程、触发器
 - [文件说明](docs/files.md)：每个文件的职责、调用关系、常见修改位置
 - PowerDesigner 概念模型：`.local/宾馆客房管理系统.cdm`（本地资料，未纳入仓库）
 
