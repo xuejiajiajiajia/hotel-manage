@@ -175,4 +175,4 @@ app/config.py 里的默认值 ───────────────┘  
 | 数据库账号密码 | `.env` 或 `app/config.py` 默认值 |
 | 表结构 | `sql/initial.sql`，改完重新执行 `tools/init_db.py` |
 | 演示数据 | `sql/demo_data.sql` |
-| 加一张表 | `sql/initial.sql` 建表 + 更新 CDM / 报告的数据字典 |
+| 加一张表 | `sql/initial.sql` 建表 + 更新 `docs/database.md` 的数据字典 |
