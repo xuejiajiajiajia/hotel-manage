@@ -16,7 +16,10 @@
 | `sql/default_data.sql` | 默认数据：房型、客房、操作员 | 初始化工具、DBeaver | ✅ |
 | `sql/demo_data.sql` | 演练数据：客人、预订、入住单、消费 | 初始化工具、DBeaver | ✅ |
 | `tools/init_db.py` | 登录 MySQL，按顺序执行上面的 SQL，最后自检 | 人 | ✅ |
-| `pyproject.toml` | Python 项目元数据（PyCharm 生成） | IDE | 暂未提交 |
+| `pyproject.toml` | 项目元数据与依赖：Flask、PyMySQL、cryptography | uv / pip / IDE | ✅ |
+| `uv.lock` | 依赖的精确版本，`uv sync` 按它安装 | uv | ✅ |
+| `.vscode/` | VSCode 工作区设置、推荐扩展、运行配置 | VSCode | ✅ |
+| `.venv/` | `uv sync` 建出来的虚拟环境 | Python | ❌ |
 | `.idea/` | PyCharm 工程配置 | IDE | ❌ |
 | `.local/` | 参考资料、旧项目快照 | 人 | ❌ |
 | `src/` | 预留目录，目前为空 | — | ❌ |
@@ -61,11 +64,13 @@ DEFAULT_DATABASE_URL = "mysql+pymysql://root:383838@127.0.0.1:3306/hotel_manage?
 python tools/init_db.py           # 交互式
 python tools/init_db.py --seed    # 顺带导入演练数据
 python tools/init_db.py --dry-run # 只检查，不动数据库
+python tools/init_db.py --no-input --seed --yes  # 不提问，直接重建
 ```
 
 流程：
 
 1. `import config` 读连接信息，主机/端口/账号/密码都有默认值，回车即可
+   （没有控制台时，如管道、脚本里调用，会自动跳过提问直接用配置值；此时要重建库必须显式加 `--yes`）
 2. 从 `initial.sql` 里解析库名，和 `DATABASE_URL` 比对，不一致直接退出
 3. 用 `mysql.exe` 依次执行三个 SQL（在 `sql/` 目录下用相对文件名，避免中文路径问题）
 4. 查 `information_schema` 统计表、视图数量

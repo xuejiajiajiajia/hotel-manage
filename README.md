@@ -28,6 +28,18 @@ database_project/
 
 ## 快速开始
 
+### 0. 安装依赖
+
+```bat
+uv sync
+```
+
+会在 `.venv/` 里装好 Flask、PyMySQL、cryptography。不用 uv 的话：
+
+```bat
+pip install flask pymysql cryptography
+```
+
 ### 1. 准备数据库连接
 
 默认配置已写在 `app/config.py`，本机环境可以直接用。需要改账号或密码时：
@@ -53,6 +65,8 @@ python tools\init_db.py --seed
 ```
 
 只想检查连接和文件、不动数据库，加 `--dry-run`。
+
+在脚本或管道里调用（没有控制台）时不会提问，连接信息直接用配置值；这种情况下要重建库必须加 `--yes`。也可以用 `--no-input` 强制不提问。
 
 > `initial.sql` 开头是 `DROP DATABASE`，重复执行会把库清空重建。
 
