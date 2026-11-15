@@ -24,8 +24,7 @@ hotel-manage/
 │   └── src/
 │       ├── api/          接口层：每个后端操作一个函数，页面只调用这里
 │       ├── views/        每个页面一个文件
-│       ├── components/   共用组件：开房、预订入住、账单、推演通栏等
-│       └── mock/         占位数据与占位后端，只在 npm run dev:mock 下使用
+│       └── components/   共用组件：开房、预订入住、账单、推演通栏等
 ├── sql/
 │   ├── initial.sql       建库、表、视图、存储过程、触发器（不含数据）
 │   ├── default_data.sql  默认数据：房型、客房、操作员
@@ -136,7 +135,7 @@ npm install
 npm run dev
 ```
 
-打开 <http://localhost:5173>，用下文的演示账号登录。前端的开发服务器把 `/api` 转发到后端的 5000 端口，所以要先启动后端。只想看界面、不启动后端和数据库时，用 `npm run dev:mock`，请求由浏览器里的占位数据处理。详见 [docs/frontend.md](docs/frontend.md)。
+打开 <http://localhost:5173>，用下文的演示账号登录。前端的开发服务器把 `/api` 转发到后端的 5000 端口，所以要先启动后端。详见 [docs/frontend.md](docs/frontend.md)。
 
 ### 4. 运行测试
 

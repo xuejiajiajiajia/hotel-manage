@@ -11,8 +11,7 @@
 ```bat
 cd frontend
 npm install
-npm run dev        连真实后端：把 /api 转发到 http://127.0.0.1:5000，需要先启动后端
-npm run dev:mock   不需要后端：请求由浏览器里的占位实现处理
+npm run dev        开发服务器：把 /api 转发到 http://127.0.0.1:5000，需要先启动后端
 npm run build      构建到 frontend/dist/
 ```
 
@@ -24,7 +23,6 @@ npm run build      构建到 frontend/dist/
 frontend/src/
 ├── api/            接口层：每个后端操作一个函数，页面只调用这里
 │   └── http.js     唯一发请求的地方
-├── mock/           占位数据和占位的“后端”，只在 dev:mock 下使用
 ├── stores/         当前登录的操作员
 ├── router/         路由和角色守卫
 ├── layouts/        侧栏加顶栏
@@ -62,14 +60,6 @@ frontend/src/
 3. 处理两种全局性的失败：401（不是登录接口时）回到登录页；`SANDBOX_NOT_FOUND` 时提示并切回正常模式。
 
 密码的“再输入一次”只在前端核对，不传给后端。
-
-### 占位模式
-
-`npm run dev:mock` 启动时（`.env.mock` 里的 `VITE_USE_MOCK=1`），请求不发往后端，由 `src/mock/server.js` 在浏览器内存里按 [api.md](api.md) 处理，用于没有后端时演示界面。
-
-- 占位数据在 `src/mock/db.js`，内容取自 `sql/default_data.sql` 和 `sql/demo_data.sql`，日期按当天前后偏移生成。刷新页面后恢复初始状态。
-- 占位实现维护真实数据和推演库两份数据，并模拟了主要的业务规则，但不保证与后端完全一致。规则以后端领域层为准。
-- 登录页的演示账号提示只在占位模式下显示。
 
 ## 时间与推演模式
 
