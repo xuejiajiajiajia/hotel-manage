@@ -1,6 +1,7 @@
 <script setup>
 // 操作员管理（仅管理员）：新增、改姓名和角色、重置密码、删除。账号创建后不能改。
 import { onMounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import { createUser, deleteUser, listUsers, resetUserPassword, updateUser } from '../api/users'
 import { useAuthStore } from '../stores/auth'
 import { attempt, confirm } from '../utils/feedback'
@@ -20,19 +21,21 @@ onMounted(load)
 
 const showForm = ref(false)
 const editing = ref(null)
-const form = reactive({ account: '', password: '', real_name: '', role: '前台' })
+const form = reactive({ account: '', password: '', confirm: '', real_name: '', role: '前台' })
 
 function open(row = null) {
   editing.value = row
   Object.assign(form, row
-    ? { account: row.account, password: '', real_name: row.real_name, role: row.role }
-    : { account: '', password: '', real_name: '', role: '前台' })
+    ? { account: row.account, password: '', confirm: '', real_name: row.real_name, role: row.role }
+    : { account: '', password: '', confirm: '', real_name: '', role: '前台' })
   showForm.value = true
 }
 async function save() {
+  if (!editing.value && form.password !== form.confirm) return ElMessage.error('两次输入的密码不一致')
+  const { confirm: _, ...data } = form
   const { ok } = editing.value
     ? await attempt(() => updateUser(editing.value.user_id, { real_name: form.real_name, role: form.role }), '操作员已保存')
-    : await attempt(() => createUser({ ...form }), '操作员已添加')
+    : await attempt(() => createUser(data), '操作员已添加')
   if (!ok) return
   showForm.value = false
   load()
@@ -41,12 +44,15 @@ async function save() {
 const showPassword = ref(false)
 const passwordFor = ref(null)
 const newPassword = ref('')
+const newPasswordConfirm = ref('')
 function openPassword(row) {
   passwordFor.value = row
   newPassword.value = ''
+  newPasswordConfirm.value = ''
   showPassword.value = true
 }
 async function savePassword() {
+  if (newPassword.value !== newPasswordConfirm.value) return ElMessage.error('两次输入的密码不一致')
   const { ok } = await attempt(
     () => resetUserPassword(passwordFor.value.user_id, newPassword.value),
     `已重置 ${passwordFor.value.account} 的密码`,
@@ -94,13 +100,16 @@ async function remove(row) {
     </div>
 
     <el-dialog v-model="showForm" :title="editing ? `编辑操作员 ${editing.account}` : '添加操作员'" width="440px">
-      <el-form label-width="72px">
+      <el-form label-width="84px">
         <el-form-item label="账号" required>
           <el-input v-model="form.account" :disabled="!!editing" maxlength="20" placeholder="字母、数字、下划线，3 到 20 位" />
           <div v-if="editing" class="hint">账号创建后不能修改。</div>
         </el-form-item>
         <el-form-item v-if="!editing" label="密码" required>
           <el-input v-model="form.password" type="password" show-password placeholder="至少 6 位" />
+        </el-form-item>
+        <el-form-item v-if="!editing" label="确认密码" required>
+          <el-input v-model="form.confirm" type="password" show-password placeholder="再输入一次" />
         </el-form-item>
         <el-form-item label="姓名" required>
           <el-input v-model="form.real_name" maxlength="20" />
@@ -118,9 +127,12 @@ async function remove(row) {
     </el-dialog>
 
     <el-dialog v-model="showPassword" :title="`重置密码：${passwordFor?.account}`" width="400px">
-      <el-form label-width="72px">
+      <el-form label-width="84px">
         <el-form-item label="新密码" required>
           <el-input v-model="newPassword" type="password" show-password placeholder="至少 6 位" />
+        </el-form-item>
+        <el-form-item label="确认密码" required>
+          <el-input v-model="newPasswordConfirm" type="password" show-password placeholder="再输入一次" />
         </el-form-item>
       </el-form>
       <template #footer>

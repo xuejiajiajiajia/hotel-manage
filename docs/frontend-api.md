@@ -75,8 +75,11 @@ frontend/src/
 | POST | `/api/auth/login` | `account`, `password` | `user_id`, `account`, `real_name`, `role` |
 | POST | `/api/auth/logout` | — | `null` |
 | GET | `/api/auth/me` | — | 同登录；未登录返回 401 |
+| POST | `/api/auth/password` | `old_password`, `new_password` | `null` |
 
 登录失败返回 401 和“账号或密码错误”。前端刷新页面后调用 `/api/auth/me` 恢复登录状态。
+
+`/api/auth/password` 修改当前登录操作员自己的密码，任何角色都能调用。原密码不正确、新密码不足 6 位时返回 400。“再输入一次新密码”的核对只在前端做，不传给后端。
 
 ## 房型
 
@@ -130,7 +133,7 @@ frontend/src/
 | POST | `/api/users/:user_id/password` | `password` | `null` |
 | DELETE | `/api/users/:user_id` | — | `null` |
 
-任何接口都不返回密码。账号创建后不能修改。占位实现里另有三条限制，后端是否采用待定：不能删除当前登录的账号；至少保留一个管理员；办理过入住单的操作员不能删除。
+任何接口都不返回密码。账号创建后不能修改。添加操作员和重置密码时，界面要求把密码输入两次，核对一致后才提交。占位实现里另有三条限制，后端是否采用待定：不能删除当前登录的账号；至少保留一个管理员；办理过入住单的操作员不能删除。
 
 ## 可用性
 

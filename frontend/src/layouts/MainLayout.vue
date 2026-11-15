@@ -1,9 +1,10 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import * as icons from '@element-plus/icons-vue'
 import { pages } from '../router'
 import { useAuthStore } from '../stores/auth'
+import ChangePasswordDialog from '../components/ChangePasswordDialog.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -11,6 +12,7 @@ const auth = useAuthStore()
 
 // 管理员专属的菜单，前台看不到
 const menu = computed(() => pages.filter((p) => p.meta.menu && (!p.meta.admin || auth.isAdmin)))
+const showPassword = ref(false)
 const active = computed(() => route.meta.active || route.name)
 
 async function logout() {
@@ -41,13 +43,15 @@ async function logout() {
           <el-icon><icons.Avatar /></el-icon>
           <span>{{ auth.user?.real_name }}</span>
           <el-tag size="small" :type="auth.isAdmin ? 'danger' : 'primary'" effect="plain">{{ auth.user?.role }}</el-tag>
-          <el-button link type="primary" @click="logout">退出登录</el-button>
+          <el-button link type="primary" @click="showPassword = true">修改密码</el-button>
+          <el-button link type="primary" style="margin-left: 0" @click="logout">退出登录</el-button>
         </div>
       </el-header>
       <el-main class="main">
         <router-view :key="route.fullPath" />
       </el-main>
     </el-container>
+    <ChangePasswordDialog v-model="showPassword" />
   </el-container>
 </template>
 

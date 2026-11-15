@@ -248,6 +248,15 @@ route('POST', '/api/auth/logout', () => {
 
 route('GET', '/api/auth/me', ({ user }) => userView(user))
 
+// 修改自己的密码：任何角色都可以，但要先验证旧密码
+route('POST', '/api/auth/password', ({ body, user }) => {
+  if (user.password !== body.old_password) throw invalid('原密码不正确')
+  checkPassword(body.new_password)
+  if (body.new_password === body.old_password) throw invalid('新密码不能和原密码相同')
+  user.password = body.new_password
+  return null
+})
+
 // ----- 房型 -----
 
 route('GET', '/api/room-types', () =>
