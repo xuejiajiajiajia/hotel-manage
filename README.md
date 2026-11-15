@@ -93,10 +93,10 @@ python tools\init_db.py
 uv run pytest
 ```
 
-共 398 个测试：
+共 404 个测试：
 
 - 领域层 141 个单元测试，不需要数据库，不到一秒跑完。
-- 基础设施层 172 个、应用层 85 个测试，其中多数对着 MySQL 跑，合计约一分钟。它们自己另建一个 `hotel_manage_test` 库，跑完删除，不碰开发用的库；连不上 MySQL 时自动跳过。
+- 基础设施层 172 个、应用层 91 个测试，其中多数对着 MySQL 跑，合计约一分钟。它们自己另建一个 `hotel_manage_test` 库，跑完删除，不碰开发用的库；连不上 MySQL 时自动跳过。
 
 只跑领域层：`uv run pytest tests/domain`。
 
