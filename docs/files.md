@@ -136,7 +136,7 @@ docs/       文档
 | `domain/` | 领域规则。用 `fakes.py` 里的内存假仓储 | 否 |
 | `infrastructure/` | 连接与事务、报错翻译、仓储、查询、时钟、推演、密码哈希 | 是 |
 | `application/` | 用例，经由 `container.py` 使用真实的仓储 | 是 |
-| `api/` | 接口，用 Flask 的测试客户端；会改数据的都在推演库里做 | 是 |
+| `api/` | 接口，用 Flask 的测试客户端；会改数据的都在推演库里做。`test_demo_walkthrough.py` 把 [demo.md](demo.md) 的演示流程从头走一遍 | 是 |
 | `conftest.py` | 共用的夹具：独立的测试库、自动回滚的事务、推演库 | — |
 
 需要数据库的测试自己另建一个 `hotel_manage_test` 库，跑完删除，不碰开发用的库；连不上 MySQL 时自动跳过。
