@@ -12,7 +12,7 @@
 | 领域层 | `app/domain/` | 已完成，141 个单元测试 |
 | 基础设施层 | `app/infrastructure/` | 已完成：连接与事务、数据库报错到业务异常的翻译、六个仓储和只读查询的 MySQL 实现、时钟、推演、密码哈希，均有集成测试 |
 | 应用层 | `app/application/` | 已完成：用例、时钟接口、查询接口；由 `app/container.py` 组装。有集成测试 |
-| API 层 | `app/api/`、`app/app.py` | 已完成：11 个蓝图、统一的错误处理、session 登录、序列化、`X-Now`，71 个接口测试。协议见 [api.md](api.md) |
+| API 层 | `app/api/`、`app/app.py` | 已完成：11 个蓝图、统一的错误处理、session 登录、序列化、`X-Now`，72 个接口测试。协议见 [api.md](api.md) |
 | 前端 | `frontend/` | 已完成：Vue 3 + Vite + Element Plus，已与后端联调。说明见 [frontend.md](frontend.md) |
 
 ## 分层与依赖方向
